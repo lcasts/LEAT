@@ -113,6 +113,20 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 - **Result window**: trajectory on a 3D Earth (altitude exaggerated, coloured by altitude, velocity or time), emissions per km of flight path along the trajectory, altitude profiles and longitude and latitude distributions of the chosen species (each row's emission is spread evenly over the altitude or coordinate interval it covers), ground track map and the totals as table and CSV. The booster return is shown with the ascent if it was calculated. Other LEAT output folders can be opened as well.
 - Each run is written to `output_data/gui/<date>_<time>_<scenario>/` (scenario file, settings, log and the usual LEAT output); `config.py` and the input files are not changed. Coastlines: Natural Earth 1:110m (public domain).
 
+**Input window** (scenario tab):
+
+<img src="docs/images/gui_input.png" alt="LEAT GUI input window" width="750">
+
+**Result window**: trajectory with booster return on the 3D Earth (Starlink 5492 with ADSL recovery, altitude 10x exaggerated) and CO2 emitted per km of flight path:
+
+<img src="docs/images/gui_trajectory.png" alt="LEAT GUI trajectory on a 3D Earth" width="750">
+
+<img src="docs/images/gui_emissions.png" alt="LEAT GUI emissions along the trajectory" width="750">
+
+Altitude profile and longitude and latitude distribution of the chosen species (ascent and booster return):
+
+<img src="docs/images/gui_profiles.png" alt="LEAT GUI altitude, longitude and latitude distribution" width="750">
+
 ### 5. **Optional Utilities**
 
 - To clean up the output folder:
@@ -154,6 +168,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 │   ├── gui_data/               # Coastlines for the GUI (Natural Earth 1:110m)
 │   ├── trajectory.py
 │   └── trajectory_recovery.py  # Recovery trajectory from templates
+├── docs/images/                # Screenshots of the GUI for this README
 ├── cleanup_output_data.py      # Script to clear output data
 ├── gui.py                      # Optional graphical user interface, beta (streamlit run gui.py)
 ├── LICENSE.txt                 # Software License Agreement
