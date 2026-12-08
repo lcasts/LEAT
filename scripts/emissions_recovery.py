@@ -411,20 +411,20 @@ def add_air_nox(results, df_air_nox):
 
 def run_nasa_cea_recovery(df_trajectory_results_cleaned, df_phases, df_scenarios,
                           df_launch_vehicles_engines, df_launch_vehicles,
-                          scenario_name, df_emission_factors, rocket_case):
+                          scenario_name, df_emission_indices, rocket_case):
     """emissions.run_nasa_cea with shocked-air afterburning and air NOx if recovery_shock is set."""
     if not recovery_shock:
         return emissions.run_nasa_cea(
             df_trajectory_results_cleaned, df_phases, df_scenarios,
             df_launch_vehicles_engines, df_launch_vehicles,
-            scenario_name, df_emission_factors, rocket_case,
+            scenario_name, df_emission_indices, rocket_case,
         )
 
     with shocked_atmosphere(df_trajectory_results_cleaned):
         results = emissions.run_nasa_cea(
             df_trajectory_results_cleaned, df_phases, df_scenarios,
             df_launch_vehicles_engines, df_launch_vehicles,
-            scenario_name, df_emission_factors, rocket_case,
+            scenario_name, df_emission_indices, rocket_case,
         )
 
     launch_vehicle = df_scenarios.loc[scenario_name, "launch_vehicle"]
@@ -448,13 +448,13 @@ def run_nasa_cea_recovery(df_trajectory_results_cleaned, df_phases, df_scenarios
 
 def run_cantera_recovery(df_trajectory_results_cleaned, df_phases, df_scenarios,
                          df_launch_vehicles_engines, df_launch_vehicles,
-                         scenario_name, df_emission_factors):
+                         scenario_name, df_emission_indices):
     """emissions.run_cantera with shocked-air afterburning and air NOx if recovery_shock is set."""
     if not recovery_shock:
         return emissions.run_cantera(
             df_trajectory_results_cleaned, df_phases, df_scenarios,
             df_launch_vehicles_engines, df_launch_vehicles,
-            scenario_name, df_emission_factors,
+            scenario_name, df_emission_indices,
         )
 
     launch_vehicle = df_scenarios.loc[scenario_name, "launch_vehicle"]
@@ -467,7 +467,7 @@ def run_cantera_recovery(df_trajectory_results_cleaned, df_phases, df_scenarios,
             results = emissions.run_cantera(
                 df_trajectory_results_cleaned, df_phases, df_scenarios,
                 df_launch_vehicles_engines, df_launch_vehicles,
-                scenario_name, df_emission_factors,
+                scenario_name, df_emission_indices,
             )
         # Recreate the libraries in case the emission calculation removed them.
         emissions.clean_up()

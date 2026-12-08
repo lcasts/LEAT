@@ -58,8 +58,8 @@ interval_tolerance = 1e-6           # Allow for floating-point precision issues
 calculate_emissions = True
 
 # Choose which emission calculation type to use
-use_emission_factors = True
-emission_factor_method = "Barker2024_seco" #e.g. stoichiometric, LEAT, Barker2024_seco
+use_emission_indices = True
+emission_index_method = "Barker2024_seco" #e.g. stoichiometric, LEAT, Barker2024_seco
 use_nasa_cea = True
 use_cantera = True
 
@@ -217,8 +217,8 @@ output_data_compression_name = "COMP_"
 
 # Filenames
 nasa_cea_exe = 'FCEA2.exe'
-file_name_emission_factors = 'emission_factors.xlsx'
-sheet_name_emission_factors = 'Emission_Factors'
+file_name_emission_indices = 'emission_indices.xlsx'
+sheet_name_emission_indices = 'Emission_Indices'
 
 file_name_scenarios = 'scenarios.xlsx'                 # GMD paper case: 'scenarios_GMD_emission.xlsx'
 file_name_scenarios = os.environ.get("LEAT_SCENARIO_FILE", file_name_scenarios)   # Optional override by environment variable

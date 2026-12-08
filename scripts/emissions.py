@@ -74,8 +74,8 @@ def save_results_excel(filename, s_name, df_output, rocket_case=None):
         df_output.to_excel(writer, sheet_name=filename)
 
 # Function to Calculate Final Black Carbon Emission Index
-def black_carbon(height, factor):
-    result = factor * max(0.04, min(1, 0.04 * math.exp(0.12 * (height - 15))))
+def black_carbon(height, ei_bc_prim):
+    result = ei_bc_prim * max(0.04, min(1, 0.04 * math.exp(0.12 * (height - 15))))
     
     return result
 
@@ -815,12 +815,12 @@ def save_output_files_cantera(df_output, filename, s_name):
 #endregion
 
 #region: Main Functions
-#### Emission Factors - Main Function
-def emission_factors(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles, df_emission_factors, scenario_name):
+#### Emission Indices - Main Function
+def emission_indices(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles, df_emission_indices, scenario_name):
     try:
         # 1. Inits
         # Ensure 'altitude_interval' is parsed as a list of floats
-        df_emission_factors['altitude_interval'] = df_emission_factors['altitude_interval'].apply(
+        df_emission_indices['altitude_interval'] = df_emission_indices['altitude_interval'].apply(
             lambda x: [float(i) for i in ast.literal_eval(x)] if isinstance(x, str) else x
         )
         # Copy cleaned ODE Results
@@ -871,40 +871,40 @@ def emission_factors(df_trajectory_results_cleaned, df_phases, df_scenarios, df_
                     # Transform the fuel type list into a single string with slashes
                     current_fuel_type_str = "/".join(current_fuel_type)
 
-                    # Filter `df_emission_factors` by fuel type and method
-                    df_emission_factor_fuel = df_emission_factors[
-                        (df_emission_factors['fuel'] == current_fuel_type_str) &
-                        (df_emission_factors['method'] == emission_factor_method)
+                    # Filter `df_emission_indices` by fuel type and method
+                    df_emission_index_fuel = df_emission_indices[
+                        (df_emission_indices['fuel'] == current_fuel_type_str) &
+                        (df_emission_indices['method'] == emission_index_method)
                     ]
                     
                     # Further filter by altitude interval
-                    altitude_interval_match = df_emission_factor_fuel[
-                        df_emission_factor_fuel['altitude_interval'].apply(
+                    altitude_interval_match = df_emission_index_fuel[
+                        df_emission_index_fuel['altitude_interval'].apply(
                             lambda x: x[0] <= altitude <= x[1] if isinstance(x, list) else False
                         )
                     ]
 
                     # Skip if no matching altitude interval
                     if altitude_interval_match.empty:
-                        print(f"No matching emission factors for altitude {altitude}")
+                        print(f"No matching emission indices for altitude {altitude}")
                         continue
 
-                    # Select the first matching row of emission factors
-                    emission_factors_row = altitude_interval_match.iloc[0]
+                    # Select the first matching row of emission indices
+                    emission_indices_row = altitude_interval_match.iloc[0]
 
-                    # Create a copy of `emission_factors_row` to work with for calculation
-                    df_emission_factor_fuel = emission_factors_row.copy()
+                    # Create a copy of `emission_indices_row` to work with for calculation
+                    df_emission_index_fuel = emission_indices_row.copy()
 
                     # Update Black Carbon Primary to Final Emission Index
                     if calculate_black_carbon:
-                        primary_ei_bc = df_emission_factor_fuel['BC_prim']
+                        primary_ei_bc = df_emission_index_fuel['BC_prim']
                         final_ei_bc = black_carbon(row["h"], primary_ei_bc)
                         
                         # Update the BC value in the DataFrame with the new value
-                        df_emission_factor_fuel['BC_sec'] = final_ei_bc
+                        df_emission_index_fuel['BC_sec'] = final_ei_bc
                         
                     # Filter to keep only numeric columns for multiplication
-                    df_emission_factor_fuel_numeric = df_emission_factor_fuel.drop(['fuel', 'method', 'altitude_interval','BC_prim']).astype(float)
+                    df_emission_index_fuel_numeric = df_emission_index_fuel.drop(['fuel', 'method', 'altitude_interval','BC_prim']).astype(float)
 
                     # Calculate and check massflow
                     interval_massflow = row["d_m"] * phase_share
@@ -935,7 +935,7 @@ def emission_factors(df_trajectory_results_cleaned, df_phases, df_scenarios, df_
                     total_stage_massflow = interval_massflow * massflow_ratio
 
                     # Multiply mass fractions with total_stage_massflow to calculate emissions for each species
-                    df_species_mass = df_emission_factor_fuel_numeric * total_stage_massflow
+                    df_species_mass = df_emission_index_fuel_numeric * total_stage_massflow
                     df_species_mass = df_species_mass.fillna(0)
                     
                     # (d) Iterate through all species of current engine in iteration (c) and add them to the total_row_emissions DataFrame
@@ -960,12 +960,17 @@ def emission_factors(df_trajectory_results_cleaned, df_phases, df_scenarios, df_
             [emission_results, total_emissions[['total_sum_species'] + species_columns]], axis=1)
         
     except Exception as e:
-        data_processing.handle_error(e, "emission_factors", "Error in Emission Factors main function.")
+        data_processing.handle_error(e, "emission_indices", "Error in Emission Indices main function.")
         
     return emission_results
 
+def emission_factors(*args, **kwargs):
+    """Deprecated since V1.2.0, use emission_indices()."""
+    warnings.warn("emissions.emission_factors() is deprecated, use emissions.emission_indices().", FutureWarning, stacklevel=2)
+    return emission_indices(*args, **kwargs)
+
 #### Cantera - Main Function
-def run_cantera(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles_engines, df_launch_vehicles, scenario_name, df_emission_factors):
+def run_cantera(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles_engines, df_launch_vehicles, scenario_name, df_emission_indices):
     try:
         # 1. Inits 
         # Copy thermo.lib, trans.lib, cleaned ODE Results and create engine df
@@ -1441,18 +1446,18 @@ def run_cantera(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launc
                         # Transform the fuel type list into a single string with slashes
                         current_fuel_type_str = "/".join(current_fuel_type)
 
-                        # Filter the dataframe to get the corresponding emission factors
-                        df_emission_factor_fuel = df_emission_factors.loc[
-                            (df_emission_factors['fuel'] == current_fuel_type_str) & 
-                            (df_emission_factors['method'] == emission_factor_method)
+                        # Filter the dataframe to get the corresponding emission indices
+                        df_emission_index_fuel = df_emission_indices.loc[
+                            (df_emission_indices['fuel'] == current_fuel_type_str) & 
+                            (df_emission_indices['method'] == emission_index_method)
                         ]
 
                         # Access the 'BC_prim' value, ensuring the filter has returned a row
-                        if not df_emission_factor_fuel.empty:
-                            primary_ei_bc = df_emission_factor_fuel.loc[:, 'BC_prim'].values[0]
+                        if not df_emission_index_fuel.empty:
+                            primary_ei_bc = df_emission_index_fuel.loc[:, 'BC_prim'].values[0]
                         else:
                             primary_ei_bc = 0.0
-                            raise ValueError(f"No matching 'BC_prime' data found for fuel: {current_fuel_type_str} and method: {emission_factor_method}")
+                            raise ValueError(f"No matching 'BC_prime' data found for fuel: {current_fuel_type_str} and method: {emission_index_method}")
 
                         final_ei_bc = black_carbon(row["h"], primary_ei_bc)
                         
@@ -1507,7 +1512,7 @@ def run_cantera(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launc
 
 
 #### NASA CEA - Main Function
-def run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles_engines, df_launch_vehicles, scenario_name, df_emission_factors, rocket_case):
+def run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles_engines, df_launch_vehicles, scenario_name, df_emission_indices, rocket_case):
     try:
         # 1. Inits 
         # Copy thermo.lib, trans.lib, cleaned ODE Results and create engine df
@@ -1809,37 +1814,37 @@ def run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_laun
                             except Exception as e:
                                 time = row['t']
                                 alt = row['h']
-                                print(f"NASA CEA error: {e} at time {time}s and altitude {alt}. Calculating emissions with stoichiometric factors.")
+                                print(f"NASA CEA error: {e} at time {time}s and altitude {alt}. Calculating emissions with the emission indices of emission_index_method.")
                                 # Fuel of the current engine, set here because it is otherwise only defined further below
                                 fallback_fuel = current_phase['booster_fuel'] if engine_role == 'booster' else current_phase['stage_fuel']
                                 current_fuel_type_str = "/".join(fallback_fuel)
-                                # Filter `df_emission_factors` by fuel type and method
-                                df_emission_factors['altitude_interval'] = df_emission_factors['altitude_interval'].apply(
+                                # Filter `df_emission_indices` by fuel type and method
+                                df_emission_indices['altitude_interval'] = df_emission_indices['altitude_interval'].apply(
                                     lambda x: ast.literal_eval(x) if isinstance(x, str) else x
                                 )
                             
-                                df_emission_factor_fuel = df_emission_factors[
-                                    (df_emission_factors['fuel'] == current_fuel_type_str) &
-                                    (df_emission_factors['method'] == emission_factor_method)
+                                df_emission_index_fuel = df_emission_indices[
+                                    (df_emission_indices['fuel'] == current_fuel_type_str) &
+                                    (df_emission_indices['method'] == emission_index_method)
                                 ]
 
-                                altitude_interval_match = df_emission_factor_fuel[
-                                    df_emission_factor_fuel['altitude_interval'].apply(
+                                altitude_interval_match = df_emission_index_fuel[
+                                    df_emission_index_fuel['altitude_interval'].apply(
                                         lambda x: isinstance(x, list) and len(x) == 2 and x[0] <= alt <= x[1]
                                     )
                                 ]
                                 # Skip if no matching altitude interval
                                 if altitude_interval_match.empty:
-                                    print(f"No matching emission factors for altitude {alt}")
+                                    print(f"No matching emission indices for altitude {alt}")
                                     continue
-                                emission_factors_row = altitude_interval_match.iloc[0]
-                                df_emission_factor_fuel = emission_factors_row.copy()
+                                emission_indices_row = altitude_interval_match.iloc[0]
+                                df_emission_index_fuel = emission_indices_row.copy()
                             
                                 # Filter to keep only numeric columns for multiplication
-                                df_emission_factor_fuel_numeric = df_emission_factor_fuel.drop(['fuel', 'method', 'altitude_interval','BC_prim']).astype(float)
+                                df_emission_index_fuel_numeric = df_emission_index_fuel.drop(['fuel', 'method', 'altitude_interval','BC_prim']).astype(float)
  
-                                # Create base emission factor Series from row
-                                df_output = df_emission_factor_fuel_numeric.copy()
+                                # Create base emission index Series from row
+                                df_output = df_emission_index_fuel_numeric.copy()
 
                                 # Convert Series to DataFrame with the correct structure:
                                 # Species (including CO2, NOx, etc.) as index, values under 'exit' column
@@ -1891,7 +1896,7 @@ def run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_laun
                             # Combine the dataframes
                             combined_df = pd.concat([df_output_filtered, df_air_massfractions], axis=1, join='outer').fillna(0)
 
-                            # Update the species mass fractions (emission factors) in df_engines for the current phase and engine pair
+                            # Update the species mass fractions (emission indices) in df_engines for the current phase and engine pair
                             for species, row2 in combined_df.iterrows():
                                 EI_species = afterburning_emission_index(
                                     row2['ab_output_filtered'], row2['air_massfractions'], rof_ab)
@@ -1922,18 +1927,18 @@ def run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_laun
                         # Transform the fuel type list into a single string with slashes
                         current_fuel_type_str = "/".join(current_fuel_type)
 
-                        # Filter the dataframe to get the corresponding emission factors
-                        df_emission_factor_fuel = df_emission_factors.loc[
-                            (df_emission_factors['fuel'] == current_fuel_type_str) & 
-                            (df_emission_factors['method'] == emission_factor_method)
+                        # Filter the dataframe to get the corresponding emission indices
+                        df_emission_index_fuel = df_emission_indices.loc[
+                            (df_emission_indices['fuel'] == current_fuel_type_str) & 
+                            (df_emission_indices['method'] == emission_index_method)
                         ]
                         
                         # Access the 'BC_prim' value, ensuring the filter has returned a row
-                        if not df_emission_factor_fuel.empty:
-                            primary_ei_bc = df_emission_factor_fuel.loc[:, 'BC_prim'].values[0]
+                        if not df_emission_index_fuel.empty:
+                            primary_ei_bc = df_emission_index_fuel.loc[:, 'BC_prim'].values[0]
                         else:
                             primary_ei_bc = 0.0
-                            raise ValueError(f"No matching 'BC_prime' data found for fuel: {current_fuel_type_str} and method: {emission_factor_method}")
+                            raise ValueError(f"No matching 'BC_prime' data found for fuel: {current_fuel_type_str} and method: {emission_index_method}")
                         
                         final_ei_bc = black_carbon(row["h"], primary_ei_bc)
                         

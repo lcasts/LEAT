@@ -1,6 +1,7 @@
 ### This file includes all functions to process the data
 
 ### Imports
+from scripts import config_compat
 from input_data.config import *
 import os
 import pandas as pd
@@ -47,15 +48,16 @@ def get_input_data():
     
     # 1. Import and Clean Data 
     try:
-        # 1) Import Emission Factors
-        df_emission_factors = pd.DataFrame()
-        if use_emission_factors or use_nasa_cea or use_cantera:
-            ef_path = os.path.join(input_data_folder_path, file_name_emission_factors)
-            df_emission_factors = pd.read_excel(ef_path, index_col=None, sheet_name=sheet_name_emission_factors)
-            df_emission_factors = df_emission_factors.fillna(0)
-            if 'notes' in df_emission_factors.columns:
+        # 1) Import Emission Indices
+        df_emission_indices = pd.DataFrame()
+        if use_emission_indices or use_nasa_cea or use_cantera:
+            ei_path = config_compat.resolve_input_file(input_data_folder_path, file_name_emission_indices)
+            ei_sheet = config_compat.resolve_sheet_name(ei_path, sheet_name_emission_indices)
+            df_emission_indices = pd.read_excel(ei_path, index_col=None, sheet_name=ei_sheet)
+            df_emission_indices = df_emission_indices.fillna(0)
+            if 'notes' in df_emission_indices.columns:
                 # Select columns up to (but not including) "notes"
-                df_emission_factors = df_emission_factors.loc[:, : "notes"].iloc[:, :-1]
+                df_emission_indices = df_emission_indices.loc[:, : "notes"].iloc[:, :-1]
         
         # 2) Import Launch Rates
         # df_launch_rates = pd.DataFrame()
@@ -115,7 +117,7 @@ def get_input_data():
         unique_engines_to_filter = pd.unique(df_launch_vehicles[['booster_engine', 'stage1_engine', 'stage2_engine', 'stage3_engine', 'stage4_engine']].values.flatten()).tolist()
         df_launch_vehicles_engines = df_launch_vehicles_engines.loc[df_launch_vehicles_engines.index.isin(unique_engines_to_filter)]
 
-        return df_emission_factors, df_scenarios, df_launch_sites, df_launch_vehicles, df_launch_vehicles_engines
+        return df_emission_indices, df_scenarios, df_launch_sites, df_launch_vehicles, df_launch_vehicles_engines
 
     except Exception as e:
         handle_error(e, "get_input_data", "Input data could not be processed")     

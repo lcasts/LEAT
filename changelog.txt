@@ -1,5 +1,13 @@
 Changelog containing the version history and information on new features
 
+V1.2.0 (unreleased)
+Changed
+- Renamed "emission factors" to "emission indices" (EI) as in the GMD paper and LEAT V1.0.2: config parameters use_emission_indices, emission_index_method, file_name_emission_indices and sheet_name_emission_indices, input file input_data/emission_indices.xlsx with sheet Emission_Indices, output files *_Emission_Indices.csv, function emissions.emission_indices(), variable names, comments and README
+- Message of the NASA CEA fallback names the emission indices of emission_index_method instead of stoichiometric factors
+Deprecated
+- Old config names (use_emission_factors, emission_factor_method, file_name_emission_factors, sheet_name_emission_factors), the file name emission_factors.xlsx, the sheet name Emission_Factors and emissions.emission_factors() still work with a FutureWarning (scripts/config_compat.py)
+Results are identical to V1.1.0.
+
 V1.1.0 (2026-11)
 Added
 - Atmosphere: pressure, isentropic exponent, gas constant and speed of sound from the local NRLMSIS gas mixture (atmosphere_mixture); new trajectory output columns kappa and r_mix

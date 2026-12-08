@@ -272,7 +272,7 @@ def compute_recovery(
     df_scenarios,
     df_launch_vehicles,
     df_launch_vehicles_engines,
-    df_emission_factors,
+    df_emission_indices,
 ) -> None:
     """Compute trajectory and emissions of the booster return of an RTLS, ADSL or SEA scenario."""
     scenario = df_scenarios.loc[scenario_name]
@@ -378,27 +378,27 @@ def compute_recovery(
         return
 
     try:
-        if use_emission_factors:
-            emission_results = emissions.emission_factors(
+        if use_emission_indices:
+            emission_results = emissions.emission_indices(
                 df_recovery, df_phases, df_scenarios, df_launch_vehicles,
-                df_emission_factors, recovery_scenario_name,
+                df_emission_indices, recovery_scenario_name,
             )
             emission_results = _scale_to_boosters(emission_results, df_recovery, n_boosters)
-            data_processing.save_emission_results(emission_results, recovery_scenario_name, "Emission_Factors")
+            data_processing.save_emission_results(emission_results, recovery_scenario_name, "Emission_Indices")
 
         # In the descent the afterburning runs against the air behind the bow shock.
         if use_nasa_cea:
             if rocket_equilibrium:
                 emission_results = emissions_recovery.run_nasa_cea_recovery(
                     df_recovery, df_phases, df_scenarios, df_launch_vehicles_engines,
-                    df_launch_vehicles, recovery_scenario_name, df_emission_factors, "equilibrium",
+                    df_launch_vehicles, recovery_scenario_name, df_emission_indices, "equilibrium",
                 )
                 emission_results = _scale_to_boosters(emission_results, df_recovery, n_boosters)
                 data_processing.save_emission_results(emission_results, recovery_scenario_name, "NASA_CEA_Equilibrium")
             if rocket_frozen:
                 emission_results = emissions_recovery.run_nasa_cea_recovery(
                     df_recovery, df_phases, df_scenarios, df_launch_vehicles_engines,
-                    df_launch_vehicles, recovery_scenario_name, df_emission_factors, "frozen",
+                    df_launch_vehicles, recovery_scenario_name, df_emission_indices, "frozen",
                 )
                 emission_results = _scale_to_boosters(emission_results, df_recovery, n_boosters)
                 data_processing.save_emission_results(emission_results, recovery_scenario_name, "NASA_CEA_Frozen")
@@ -406,7 +406,7 @@ def compute_recovery(
         if use_cantera:
             emission_results = emissions_recovery.run_cantera_recovery(
                 df_recovery, df_phases, df_scenarios, df_launch_vehicles_engines,
-                df_launch_vehicles, recovery_scenario_name, df_emission_factors,
+                df_launch_vehicles, recovery_scenario_name, df_emission_indices,
             )
             emission_results = _scale_to_boosters(emission_results, df_recovery, n_boosters)
             data_processing.save_emission_results(emission_results, recovery_scenario_name, "Cantera")

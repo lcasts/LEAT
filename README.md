@@ -12,7 +12,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 
 - **Trajectory simulation**: Calculates detailed launch trajectories for each launch vehicle.
 - **Atmospheric modeling**: Integrates environmental data from pymsis module for accurate analysis.
-- **Emission analysis**: Computes emissions using Emission Factors, NASA CEA or Cantera, including afterburning with the entrained air.
+- **Emission analysis**: Computes emissions using Emission Indices, NASA CEA or Cantera, including afterburning with the entrained air.
 - **Booster recovery**: Computes trajectory and emissions of returning boosters (RTLS, ADSL, SEA) from telemetry templates.
 - **Customizable scenarios**: Easily specify launches, configurations, and analysis parameters.
 
@@ -25,14 +25,14 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 - Include NASA CEA Software:
 
   - To calculate the emissions in more detail using NASA CEA you need to put all the software files of the Win Gui into the folder `/NASA_CEA`.
-  - You can still calculate the trajectory and using emission factors, if you don't have access to the NASA CEA Software.
+  - You can still calculate the trajectory and using emission indices, if you don't have access to the NASA CEA Software.
   - If you do not have access to a running version of NASA CEA you can request one over this link: `https://software.nasa.gov/software/LEW-17687-1`.
 
 - Update all required data files in the `input_data` folder:
 
   - All Excel Files include an extra README sheet for further informations.
   - `config.py`: Core configuration file to customize analysis.
-  - `emission_factors.xlsx`: Emission factors for simplified calculations.
+  - `emission_indices.xlsx`: Emission indices for simplified calculations.
   - `launch_sites.xlsx`: Definitions of launch sites.
   - `LV_Database.xlsx`: Database of launch vehicles (engines, fuel, force, etc.), default.
   - `scenarios.xlsx`: Definitions of launch scenarios (use cases), default.
@@ -45,9 +45,10 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 - Modify the `config.py` file to define your analysis:
   - **Scenarios**: Specify scenarios to process (`user_defined_scenarios` or all scenarios).
   - **Simulation**: Adjust numerical methods, tolerances, and simulation duration.
-  - **Emission settings**: Choose between simplified emission factors or NASA CEA for calculations.
+  - **Emission settings**: Choose between simplified emission indices or NASA CEA for calculations.
   - **Data compression**: Optimize runtime by compressing atmospheric data.
   - **Recovery**: Switch on the booster return with `calculate_recovery` (default `False`).
+- Since V1.2.0 the term "emission index" (EI) replaces "emission factor" as in the GMD paper: `use_emission_indices`, `emission_index_method`, `file_name_emission_indices`, `sheet_name_emission_indices`, input file `emission_indices.xlsx` (sheet `Emission_Indices`) and output files `*_Emission_Indices.csv`. A `config.py` with the old names still runs: the old names, the file `emission_factors.xlsx` and the sheet `Emission_Factors` are used with a deprecation warning.
 - Input files are set in `config.py` with `file_name_scenarios` and `file_name_launch_vehicle`, or without editing via the environment variables `LEAT_SCENARIO_FILE` and `LEAT_LV_DATABASE`.
 - To rerun the GMD paper examples use `scenarios_GMD_emission.xlsx` and `LV_Database_GMD.xlsx`, e.g. in PowerShell:
   ```powershell
@@ -108,7 +109,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 ├── input_data/                 # Contains all input files
 │   ├── cea_species.yaml
 │   ├── config.py
-│   ├── emission_factors.xlsx
+│   ├── emission_indices.xlsx
 │   ├── launch_sites.xlsx
 │   ├── LV_Database.xlsx
 │   ├── LV_Database_GMD.xlsx    # GMD paper examples
@@ -122,6 +123,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 │   ├── emissions/              # Emission results
 │   ├── trajectory/             # Trajectory and atmospheric data
 ├── scripts/                    # Helper scripts
+│   ├── config_compat.py        # Old config names (before V1.2.0) with deprecation warning
 │   ├── data_processing.py
 │   ├── emissions.py
 │   ├── emissions_recovery.py   # Recovery emissions incl. bow shock
@@ -144,7 +146,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
    - Optional column `UP` in the launch vehicle database: mass not covered by the stage data, carried like the payload (default 0).
    - Optional scenario columns (empty = nominal flight): `h_break_km` (ascent stops at this altitude), `t_recovery_end` (booster return stops at this flight time in s), `recovery_landing_burn` (0 = booster return ends before the landing burn).
    - Ensure `trajectory_input.csv` has the given column structure with t,h,date,lon,lat,v,d_m,active_phases,time_interval
-   - For Black Carbon calculation, fuel names must match entries (BC) in `emission_factors.xlsx`.
+   - For Black Carbon calculation, fuel names must match entries (BC) in `emission_indices.xlsx`.
 
 2. **Simulation Details**:
 

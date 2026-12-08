@@ -1,4 +1,5 @@
 # 0. Import Libraries and Functions
+from scripts import config_compat   # maps config names renamed in V1.2.0 (emission factors -> emission indices)
 from input_data.config import *
 from scripts import emissions
 from scripts import trajectory
@@ -6,7 +7,7 @@ from scripts import data_processing
 from scripts import trajectory_recovery
 
 # 1) Import Data and Initial Data Cleaning
-df_emission_factors, df_scenarios, df_launch_sites, df_launch_vehicles, df_launch_vehicles_engines = data_processing.get_input_data()
+df_emission_indices, df_scenarios, df_launch_sites, df_launch_vehicles, df_launch_vehicles_engines = data_processing.get_input_data()
 print('df_scenarios',df_scenarios)
 # 2) Iterating through all specified scenarios to process
 for idx, scenario_name in enumerate(df_scenarios.index, start=1):
@@ -37,26 +38,26 @@ for idx, scenario_name in enumerate(df_scenarios.index, start=1):
         except Exception as e:
              print(f"Trajectory calculation error: {e} with scenario: {scenario_name}.")
 
-    # 2.2) Calculating Emissions with Emission Factors or NASA CEA
+    # 2.2) Calculating Emissions with Emission Indices or NASA CEA
     if calculate_emissions:
         try:
             # a) Calculate Emissions
-            if use_emission_factors:
-                emission_results = emissions.emission_factors(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles, df_emission_factors, scenario_name)
-                data_processing.save_emission_results(emission_results, scenario_name, "Emission_Factors")
+            if use_emission_indices:
+                emission_results = emissions.emission_indices(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles, df_emission_indices, scenario_name)
+                data_processing.save_emission_results(emission_results, scenario_name, "Emission_Indices")
                 
             if use_nasa_cea:
                 if rocket_equilibrium:
                     rocket_case = "equilibrium"
-                    emission_results = emissions.run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles_engines, df_launch_vehicles, scenario_name, df_emission_factors, rocket_case)
+                    emission_results = emissions.run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles_engines, df_launch_vehicles, scenario_name, df_emission_indices, rocket_case)
                     data_processing.save_emission_results(emission_results, scenario_name, "NASA_CEA_Equilibrium")  
                 if rocket_frozen:
                     rocket_case = "frozen"
-                    emission_results = emissions.run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles_engines, df_launch_vehicles, scenario_name, df_emission_factors, rocket_case)
+                    emission_results = emissions.run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles_engines, df_launch_vehicles, scenario_name, df_emission_indices, rocket_case)
                     data_processing.save_emission_results(emission_results, scenario_name, "NASA_CEA_Frozen")
             
             if use_cantera:   
-                emission_results = emissions.run_cantera(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles_engines, df_launch_vehicles, scenario_name, df_emission_factors)
+                emission_results = emissions.run_cantera(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launch_vehicles_engines, df_launch_vehicles, scenario_name, df_emission_indices)
                 data_processing.save_emission_results(emission_results, scenario_name, "Cantera")
         except Exception as e:
              print(f"Emission calculation error: {e} with scenario: {scenario_name}.")
@@ -65,5 +66,5 @@ for idx, scenario_name in enumerate(df_scenarios.index, start=1):
     if calculate_recovery:
         trajectory_recovery.compute_recovery(
             scenario_name, df_scenarios, df_launch_vehicles,
-            df_launch_vehicles_engines, df_emission_factors,
+            df_launch_vehicles_engines, df_emission_indices,
         )
