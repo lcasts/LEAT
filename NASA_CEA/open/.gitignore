@@ -1,3 +1,10 @@
-# Filled by: python scripts/get_cea.py (NASA CEA v3.3.4, Apache-2.0)
+# NASA CEA v3.3.4 (Apache-2.0): the Windows x64 build is shipped with LEAT.
+# Other platforms: python scripts/get_cea.py writes their build here (not tracked).
 *
 !.gitignore
+!README.txt
+!LICENSE.txt
+!NOTICE.txt
+!cea.exe
+!thermo.lib
+!trans.lib

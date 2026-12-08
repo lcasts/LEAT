@@ -61,7 +61,7 @@ calculate_emissions = True
 use_emission_indices = True
 emission_index_method = "Barker2024_seco" #e.g. stoichiometric, LEAT, Barker2024_seco
 use_nasa_cea = True
-cea_backend = "open"                # NASA CEA program: "open" = open-source NASA CEA v3.3.4 (github.com/nasa/cea, install with: python scripts/get_cea.py), "fcea2" = FCEA2.exe
+cea_backend = "open"                # NASA CEA program: "open" = open-source NASA CEA v3.3.4 (github.com/nasa/cea; Windows x64 included, other platforms: python scripts/get_cea.py), "fcea2" = FCEA2.exe
 cea_backend = os.environ.get("LEAT_CEA_BACKEND", cea_backend)   # Optional override by environment variable
 use_cantera = True
 

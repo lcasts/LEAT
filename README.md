@@ -24,12 +24,13 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 
 - Include NASA CEA Software:
 
-  - Since V1.2.0 LEAT uses the open-source NASA CEA (https://github.com/nasa/cea, Apache License 2.0), version **v3.3.4**, by default (`cea_backend = "open"` in `config.py`). Install it from the LEAT folder with
+  - Since V1.2.0 LEAT uses the open-source NASA CEA (https://github.com/nasa/cea, Apache License 2.0), version **v3.3.4**, by default (`cea_backend = "open"` in `config.py`). The Windows x64 build (`cea.exe`, `thermo.lib`, `trans.lib`, unmodified release files of v3.3.4) is included in `NASA_CEA/open/` together with its LICENSE.txt and NOTICE.txt, so nothing has to be installed on Windows. On Linux and macOS install the matching build from the LEAT folder with
     ```
     python scripts/get_cea.py
     ```
-    The script downloads the command line program `cea` (`cea.exe` on Windows) and its `thermo.lib` and `trans.lib` of the v3.3.4 release (Windows x64, Linux x86_64/aarch64, macOS arm64/x86_64) into `NASA_CEA/open/` and checks their SHA-256 checksums. Alternatively download the three `cea-cli-<platform>-gfortran__...` assets from https://github.com/nasa/cea/releases/tag/v3.3.4 by hand, rename them to `cea(.exe)`, `thermo.lib` and `trans.lib`, and put them into the folder `cea_open_folder_path` (default `NASA_CEA/open/`). Other platforms: build CEA from source (see the CEA README) and copy the three files there.
+    The script downloads the command line program `cea` and its `thermo.lib` and `trans.lib` of the v3.3.4 release (Linux x86_64/aarch64, macOS arm64/x86_64; also Windows x64) into `NASA_CEA/open/` and checks their SHA-256 checksums. Alternatively download the three `cea-cli-<platform>-gfortran__...` assets from https://github.com/nasa/cea/releases/tag/v3.3.4 by hand, rename them to `cea(.exe)`, `thermo.lib` and `trans.lib`, and put them into the folder `cea_open_folder_path` (default `NASA_CEA/open/`). Other platforms: build CEA from source (see the CEA README) and copy the three files there.
   - The former closed FCEA2 (CEA2 of 2004, `https://software.nasa.gov/software/LEW-17687-1`) can still be used with `cea_backend = "fcea2"`: put `FCEA2.exe`, `thermo.lib` and `trans.lib` into `/NASA_CEA`. The backend can also be set with the environment variable `LEAT_CEA_BACKEND` (`open` or `fcea2`). Both backends give the same results within the output precision of FCEA2: equilibrium totals within 0.02 %; frozen results deviate by up to a few percent for minor species because FCEA2 writes the frozen nozzle exit composition with 5 decimals only (see changelog V1.2.0). NASA CEA is licensed under the Apache License 2.0; `get_cea.py` stores its LICENSE.txt and NOTICE.txt next to the program.
+  - Open CEA vs. FCEA2: for the three GMD use cases the equilibrium results agree within 0.02 % for the totals of all species above 1 ppm of the emitted mass and within 0.23 % for the profiles. Frozen results deviate by up to 3 % in the totals (NO up to 2.4 %, CO2 up to 0.22 %) and by up to 12 % in single rows, because FCEA2 writes the frozen nozzle exit composition with 5 decimals only; with this rounding applied to CEA v3.3.4 the deviation drops to 0.012 % (totals) and 0.12 % (profiles). The open backend therefore gives the more precise frozen results. Details in the changelog V1.2.0.
   - You can still calculate the trajectory and use emission indices without NASA CEA (`use_nasa_cea = False`).
 
 - Update all required data files in the `input_data` folder:
@@ -123,7 +124,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 │   ├── trajectory_2023-013_Starlink5492_input.csv    # Optional
 │   └── recovery/               # Booster return telemetry templates
 ├── NASA_CEA/                   # FCEA2.exe, thermo.lib, trans.lib (cea_backend = "fcea2")
-│   └── open/                   # Open-source NASA CEA v3.3.4 (python scripts/get_cea.py)
+│   └── open/                   # Open-source NASA CEA v3.3.4 (Windows x64 included; others: python scripts/get_cea.py)
 ├── output_data/                # Folder for storing output results
 │   ├── data_raw/               # Raw output files
 │   ├── emissions/              # Emission results
@@ -167,7 +168,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
    - Pressure, speed of sound, isentropic exponent and gas constant are taken from the local NRLMSIS gas mixture.
 
 3. **NASA CEA Configuration**:
-   - NASA CEA requires the program of the selected backend: `NASA_CEA/open/` (`python scripts/get_cea.py`) or FCEA2 in `NASA_CEA/`.
+   - NASA CEA requires the program of the selected backend: `NASA_CEA/open/` (included for Windows x64, otherwise `python scripts/get_cea.py`) or FCEA2 in `NASA_CEA/`.
    - Special fuels can be defined in more detail in `config.py` under `special_fuels`.
 
 4. **Booster Recovery**:
@@ -218,7 +219,7 @@ The use cases are the scenarios of the default `scenarios.xlsx` (prefix `UC`), t
 ---
 
 ## **Contact**
-- If you have questions, remarks or wishes please contact us under fischerj[at]irs.uni-stuttgart.de
+- If you have questions, remarks or wishes please contact us under jan-steffen.fischer[at]ecodeltav.com
 
 ---
 

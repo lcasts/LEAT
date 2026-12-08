@@ -1238,6 +1238,8 @@ def run_cantera(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launc
         afterburning_temperature = {}
         # The same per engine role, key (role, row) with role 'booster' or 'stage'
         afterburning_temperature_role = {}
+        # Rows whose afterburning equilibrium failed in both Cantera solvers (vcs, gibbs)
+        afterburning_failures = []
 
         # (a) Iterate through every "row" of the trajectory dataset
         for idx, row in emission_results.iterrows():
@@ -1382,7 +1384,14 @@ def run_cantera(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launc
                                 r_acc[0] += mix_ab.T * total_stage_massflow
                                 r_acc[1] += total_stage_massflow
                             except Exception as e:
-                                print('Error during Cantera afterburning equilibrate:', e)
+                                # Without a converged equilibrium the emission phase keeps its initial
+                                # composition, which would be written as emissions. Use the nozzle exit
+                                # composition without air instead, as for rof_ab outside the valid range.
+                                afterburning_failures.append((interval_start, phase, engine))
+                                print(colors.YELLOW + f'Cantera afterburning equilibrate failed at {interval_start} '
+                                      f'({phase}, {engine}): {e} - nozzle exit composition used, no afterburning.' + colors.END)
+                                emission = exhaust
+                                rof_ab = 0.0
                         else:
                             print('Afterburning skipped due to rof_ab outside [0.01, 10*x_ab):', rof_ab)
                             emission = exhaust
@@ -1504,6 +1513,10 @@ def run_cantera(df_trajectory_results_cleaned, df_phases, df_scenarios, df_launc
                                    if r == role and acc[1] > 0}, dtype=float))
         
         
+        if afterburning_failures:
+            print(colors.YELLOW + f'Cantera afterburning failed for {len(afterburning_failures)} row(s) of {scenario_name}; '
+                  'these rows contain the nozzle exit composition without afterburning.' + colors.END)
+
         # 4. Clean up - Remove thermo.lib and trans.lib
         clean_up()
 

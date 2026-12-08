@@ -2,9 +2,11 @@
 
 V1.2.0 renamed "emission factors" to "emission indices" (as in the GMD paper).
 A config.py from an older version still works: the old names are mapped to the
-new ones and a FutureWarning is shown. Import this module before
-``from input_data.config import *`` (see main.py).
+new ones and a FutureWarning is shown. Options added after V1.0.0 that are missing
+in an older config.py get their default value (see CONFIG_DEFAULTS) with a warning.
+Import this module before ``from input_data.config import *`` (see main.py).
 """
+import os
 import warnings
 
 import input_data.config as config
@@ -20,6 +22,37 @@ DEPRECATED_CONFIG_NAMES = {
 # Old input file and sheet names, tried when the configured ones are not found
 DEPRECATED_FILE_NAMES = {"emission_factors.xlsx": "emission_indices.xlsx"}
 DEPRECATED_SHEET_NAMES = {"Emission_Factors": "Emission_Indices"}
+
+
+# Options added after V1.0.0 and their defaults (same values as in input_data/config.py).
+# Used only if an older config.py does not define them.
+CONFIG_DEFAULTS = {
+    "use_emission_indices": True,
+    "emission_index_method": "Barker2024_seco",
+    "file_name_emission_indices": "emission_indices.xlsx",
+    "sheet_name_emission_indices": "Emission_Indices",
+    "cea_backend": os.environ.get("LEAT_CEA_BACKEND", "open"),
+    "cea_open_folder_path": os.path.join("NASA_CEA", "open"),
+    "cantera_skip_failed_engines": False,
+    "calculate_recovery": False,
+    "recovery_shock": True,
+    "recovery_nox_t_min": 800.0,
+    "problem_hotgas_calculation": "shock",
+    "shock_flags": "inc eq",
+    "shock_state": "inc_eq",
+    "shock_ions": False,
+    "shock_debug": False,
+    "shock_mach_min": 1.05,
+    "shock_input": "u1",
+    "afterburning_state": "static",
+    "recovery_site_aliases": {"VS-SLC4E": "VSFBS-SLC4E", "VSFVS-SLC4E": "VSFBS-SLC4E", "SB-OLPA": "STB-OLP1"},
+    "launch_vehicle_aliases": {},
+    "boltzmann_constant": 1.380649e-23,
+    "universal_gas_constant": 8.314462618,
+    "monatomic_species": {"O", "He", "H", "Ar", "N"},
+    "afterburning_temperature_per_engine": False,
+    "afterburning_balance": "gross",
+}
 
 
 def deprecation_warning(message):
@@ -74,4 +107,16 @@ def resolve_sheet_name(path, sheet_name):
                      f"the sheet is called 'Emission_Indices' (formerly 'Emission_Factors').")
 
 
+def apply_config_defaults(cfg=config):
+    """Set options missing in an older config.py to their default value and warn once."""
+    missing = [name for name in CONFIG_DEFAULTS if not hasattr(cfg, name)]
+    for name in missing:
+        setattr(cfg, name, CONFIG_DEFAULTS[name])
+    if missing:
+        warnings.warn("config.py does not define " + ", ".join(missing) + "; their default values "
+                      "are used (see scripts/config_compat.py and the current input_data/config.py).",
+                      UserWarning, stacklevel=2)
+
+
 apply_deprecated_config_names()
+apply_config_defaults()
