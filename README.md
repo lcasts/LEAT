@@ -99,7 +99,19 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
      - **`emissions/`**: Contains emissions data for all timesteps in Excel format.
      - **`trajectory/`**: Contains the trajectory data for all timesteps in Excel format.
 
-### 4. **Optional Utilities**
+### 4. **Graphical User Interface (optional)**
+
+- Install the two additional modules and start the GUI from the LEAT folder:
+  ```bash
+  pip install -r requirements_gui.txt
+  streamlit run gui.py
+  ```
+  The GUI opens in the browser (http://localhost:8501).
+- **Input window**: one tab per step (scenario, trajectory, emissions, booster return, run). A scenario of the scenario files serves as template; launch vehicle and launch site are chosen from the databases. Instead of the trajectory calculation an own trajectory can be loaded as CSV with the columns `t` [s], `h` [km], `lon`, `lat` [deg], `v` [m/s] and `d_m` [kg propellant since the previous row], optionally `date`; the active stages per row are taken from the launch vehicle of the scenario. Without `d_m` the nominal mass flow of the stages can be used (no throttling, so it overestimates throttled flights). Settings not shown keep their value from `config.py`.
+- **Result window**: trajectory on a 3D Earth (altitude exaggerated, coloured by altitude, velocity or time), emissions per km of flight path along the trajectory, altitude profiles and longitude and latitude distributions of the chosen species (each row's emission is spread evenly over the altitude or coordinate interval it covers), ground track map and the totals as table and CSV. The booster return is shown with the ascent if it was calculated. Other LEAT output folders can be opened as well.
+- Each run is written to `output_data/gui/<date>_<time>_<scenario>/` (scenario file, settings, log and the usual LEAT output); `config.py` and the input files are not changed. Coastlines: Natural Earth 1:110m (public domain).
+
+### 5. **Optional Utilities**
 
 - To clean up the output folder:
   ```bash
@@ -136,13 +148,17 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 │   ├── emissions.py
 │   ├── emissions_recovery.py   # Recovery emissions incl. bow shock
 │   ├── get_cea.py              # Downloads the open-source NASA CEA v3.3.4
+│   ├── gui_runner.py           # Runs LEAT for the GUI with the GUI settings
+│   ├── gui_data/               # Coastlines for the GUI (Natural Earth 1:110m)
 │   ├── trajectory.py
 │   └── trajectory_recovery.py  # Recovery trajectory from templates
 ├── cleanup_output_data.py      # Script to clear output data
+├── gui.py                      # Optional graphical user interface (streamlit run gui.py)
 ├── LICENSE.txt                 # Software License Agreement
 ├── main.py                     # Main entry point for the tool
 ├── README.md                   # Main README
-└── requirements.txt            # Required Python Modules
+├── requirements.txt            # Required Python Modules
+└── requirements_gui.txt        # Additional modules for the GUI
 ```
 
 ---

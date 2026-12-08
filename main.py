@@ -34,7 +34,7 @@ for idx, scenario_name in enumerate(df_scenarios.index, start=1):
 
             # d) Preprocess the Trajectory ODE Results for Emission Calculation
             df_trajectory_results_cleaned = data_processing.emission_preprocessing_data(df_trajectory_results, df_phases)
-            df_trajectory_results_cleaned.to_csv(f"output_data/trajectory/trajectory_{scenario_name}_input.csv", index=False) 
+            df_trajectory_results_cleaned.to_csv(os.path.join(output_data_folder_path_trajectory, f"trajectory_{scenario_name}_input.csv"), index=False) 
         except Exception as e:
              print(f"Trajectory calculation error: {e} with scenario: {scenario_name}.")
 
