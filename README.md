@@ -53,6 +53,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
   - **Data compression**: Optimize runtime by compressing atmospheric data.
   - **Recovery**: Switch on the booster return with `calculate_recovery` (default `False`).
 - Since V1.2.0 the term "emission index" (EI) replaces "emission factor" as in the GMD paper: `use_emission_indices`, `emission_index_method`, `file_name_emission_indices`, `sheet_name_emission_indices`, input file `emission_indices.xlsx` (sheet `Emission_Indices`) and output files `*_Emission_Indices.csv`. A `config.py` with the old names still runs: the old names, the file `emission_factors.xlsx` and the sheet `Emission_Factors` are used with a deprecation warning.
+- The emission index method `LEAT` contains mass-weighted mean emission indices per fuel and 5 km altitude band (0 to 120 km), derived in V1.2.0 from the LEAD v1.0.0 launch emission inventory 2019-2025 (doi:10.5281/zenodo.24190104; LEAT V1.1.0, NASA CEA equilibrium, x_ab = 4). The README sheet of `emission_indices.xlsx` describes the derivation; the notes column gives the number of launches and the propellant mass per band. Cells based on few launches are marked as thin.
 - Input files are set in `config.py` with `file_name_scenarios` and `file_name_launch_vehicle`, or without editing via the environment variables `LEAT_SCENARIO_FILE` and `LEAT_LV_DATABASE`.
 - To rerun the GMD paper examples use `scenarios_GMD_emission.xlsx` and `LV_Database_GMD.xlsx`, e.g. in PowerShell:
   ```powershell
