@@ -99,7 +99,9 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
      - **`emissions/`**: Contains emissions data for all timesteps in Excel format.
      - **`trajectory/`**: Contains the trajectory data for all timesteps in Excel format.
 
-### 4. **Graphical User Interface (optional)**
+### 4. **Graphical User Interface (optional, beta)**
+
+> **Beta test:** the GUI is new in V1.2.0 and still in testing. Results are computed by the same LEAT code as `python main.py`; please check them against a `main.py` run for important work and report problems or suggestions to the contact below.
 
 - Install the two additional modules and start the GUI from the LEAT folder:
   ```bash
@@ -153,7 +155,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 │   ├── trajectory.py
 │   └── trajectory_recovery.py  # Recovery trajectory from templates
 ├── cleanup_output_data.py      # Script to clear output data
-├── gui.py                      # Optional graphical user interface (streamlit run gui.py)
+├── gui.py                      # Optional graphical user interface, beta (streamlit run gui.py)
 ├── LICENSE.txt                 # Software License Agreement
 ├── main.py                     # Main entry point for the tool
 ├── README.md                   # Main README

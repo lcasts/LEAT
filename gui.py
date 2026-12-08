@@ -1,4 +1,4 @@
-"""LEAT GUI: input of one launch, run of LEAT and display of the results.
+"""LEAT GUI (beta test): input of one launch, run of LEAT and display of the results.
 
 Start from the LEAT folder with
     streamlit run gui.py
@@ -46,7 +46,7 @@ OPTIONAL_SCENARIO_COLUMNS = ["h_break_km", "t_recovery_end", "recovery_landing_b
 EMISSION_TYPES = {"Emission_Indices": "Emission indices", "NASA_CEA_Equilibrium": "NASA CEA equilibrium",
                   "NASA_CEA_Frozen": "NASA CEA frozen", "Cantera": "Cantera"}
 
-st.set_page_config(page_title="LEAT", layout="wide")
+st.set_page_config(page_title="LEAT (GUI beta)", layout="wide")
 
 
 # ---------------------------------------------------------------- input data
@@ -231,6 +231,11 @@ def run_leat(folder, log_box):
     return proc.returncode
 
 
+def beta_note():
+    st.warning("Beta test: the GUI is new in LEAT V1.2.0 and still in testing. The results come from the same "
+               "LEAT code as python main.py; please check important results against a main.py run.", icon="⚠️")
+
+
 # ---------------------------------------------------------------- input page
 def scenario_tab(cfg):
     c1, c2, c3 = st.columns(3)
@@ -382,6 +387,7 @@ def recovery_tab(cfg):
 def input_page():
     cfg = load_config()
     st.title("LEAT: Launch Emission Assessment Tool")
+    beta_note()
     st.caption("Enter the launch, choose the trajectory and emission settings and start the run. "
                "Values not shown here keep their value from input_data/config.py.")
     t1, t2, t3, t4, t5 = st.tabs(["1 Scenario", "2 Trajectory", "3 Emissions", "4 Booster return", "5 Run"])
@@ -440,6 +446,7 @@ def companion_recovery(files, key):
 
 def results_page():
     st.title("LEAT results")
+    beta_note()
     folders = run_folders()
     labels = [os.path.basename(f) for f in folders]
     current = st.session_state.get("result_folder")
@@ -632,7 +639,7 @@ elif "page" not in st.session_state and st.query_params.get("page") in ("Input",
     st.session_state["page"] = st.query_params["page"]     # e.g. http://localhost:8501/?page=Results
 page = st.sidebar.radio("Window", ["Input", "Results"], key="page")
 st.sidebar.markdown("---")
-st.sidebar.caption("LEAT V1.2.0. Runs are stored in output_data/gui/.")
+st.sidebar.caption("LEAT V1.2.0, GUI beta test. Runs are stored in output_data/gui/.")
 if page == "Input":
     input_page()
 else:
