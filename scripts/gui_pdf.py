@@ -69,7 +69,7 @@ def lines_pdf(series, xlabel, ylabel, xlog=False, ylog=False):
 LINE_STYLES = ["-", "--", ":", "-.", (0, (5, 1, 1, 1, 1, 1)), (0, (8, 2))]
 
 
-def stairs_pdf(edges, series, xlabel, ylabel, log=False, horizontal=False):
+def stairs_pdf(edges, series, xlabel, ylabel, log=False, horizontal=False, legend_outside=False):
     """Binned distributions as stairs. series: list of dict(values, label, color, linestyle_index);
     horizontal: bins on the y axis."""
     with plt.rc_context(STYLE):
@@ -86,7 +86,10 @@ def stairs_pdf(edges, series, xlabel, ylabel, log=False, horizontal=False):
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
         _axes(ax)
-        ax.legend(frameon=False, ncol=2 if len(series) > 6 else 1)
+        if legend_outside:
+            ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(1.02, 1), borderaxespad=0)
+        else:
+            ax.legend(frameon=False, ncol=2 if len(series) > 6 else 1)
         return _pdf(fig)
 
 

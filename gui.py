@@ -864,12 +864,14 @@ def results_page():
                                                  hovertemplate=f"{trace_name(s, lab)}: " + "%{y:.4g} kg/deg<br>" + coord + " %{x:.2f}°<extra></extra>"))
                         pdf_series.append(dict(values=dist[s].to_numpy(), label=trace_name(s, lab), color=col_of[s], linestyle_index=j))
                 fig = base_layout(fig, label, "Emission per degree / kg °<sup>−1</sup>", 380)
+                fig.update_layout(legend=dict(orientation="v", yanchor="top", y=1, xanchor="left", x=1.02),
+                                  margin=dict(l=70, r=10, t=20, b=55))
                 fig.update_yaxes(type="log" if logx else "linear")
                 if logx:
                     fig.update_yaxes(dtick=1, minor=dict(ticks="outside", ticklen=2, tickcolor="black", showgrid=False))
                 box.plotly_chart(fig, width="stretch")
                 pdf_button(box, lambda e=edges, sr=pdf_series, lg=logx, xl=label: gui_pdf.stairs_pdf(
-                    e, sr, xl, r"Emission per degree / kg$\,$deg$^{-1}$", lg), f"{stem}_{coord}_distribution.pdf", f"pdf_{coord}")
+                    e, sr, xl, r"Emission per degree / kg$\,$deg$^{-1}$", lg, legend_outside=True), f"{stem}_{coord}_distribution.pdf", f"pdf_{coord}")
             # Ground track map
             sp_map = sel[0]
             fig = go.Figure()
