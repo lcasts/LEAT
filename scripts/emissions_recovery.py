@@ -10,6 +10,7 @@ import pandas as pd
 from pymsis import msis
 
 from input_data.config import *
+from scripts import cea_interface
 from scripts import data_processing
 from scripts import emissions
 
@@ -200,16 +201,9 @@ def run_hotgas_cea(filename, t_atm, p_atm_bar, df_air_massfractions, velocity, m
         try:
             create_shock_inp(filename, t_atm, p_atm_bar, df_air_massfractions,
                              velocity, mach_1, problem_override=problem)
-            process = subprocess.Popen(
-                [nasa_cea_folder_path + nasa_cea_exe],
-                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-            )
-            process.stdin.write(f"{filename}\n".encode())
-            process.stdin.close()
-            process.wait()
-            if process.returncode != 0:
-                raise RuntimeError(process.stderr.read().decode().strip())
+            returncode, error_message = cea_interface.run_cea(filename)
+            if returncode != 0:
+                raise RuntimeError(error_message.strip())
 
             if problem == "shock":
                 species = read_shock_out(filename)

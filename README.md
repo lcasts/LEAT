@@ -24,9 +24,13 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 
 - Include NASA CEA Software:
 
-  - To calculate the emissions in more detail using NASA CEA you need to put all the software files of the Win Gui into the folder `/NASA_CEA`.
-  - You can still calculate the trajectory and using emission indices, if you don't have access to the NASA CEA Software.
-  - If you do not have access to a running version of NASA CEA you can request one over this link: `https://software.nasa.gov/software/LEW-17687-1`.
+  - Since V1.2.0 LEAT uses the open-source NASA CEA (https://github.com/nasa/cea, Apache License 2.0), version **v3.3.4**, by default (`cea_backend = "open"` in `config.py`). Install it from the LEAT folder with
+    ```
+    python scripts/get_cea.py
+    ```
+    The script downloads the command line program `cea` (`cea.exe` on Windows) and its `thermo.lib` and `trans.lib` of the v3.3.4 release (Windows x64, Linux x86_64/aarch64, macOS arm64/x86_64) into `NASA_CEA/open/` and checks their SHA-256 checksums. Alternatively download the three `cea-cli-<platform>-gfortran__...` assets from https://github.com/nasa/cea/releases/tag/v3.3.4 by hand, rename them to `cea(.exe)`, `thermo.lib` and `trans.lib`, and put them into the folder `cea_open_folder_path` (default `NASA_CEA/open/`). Other platforms: build CEA from source (see the CEA README) and copy the three files there.
+  - The former closed FCEA2 (CEA2 of 2004, `https://software.nasa.gov/software/LEW-17687-1`) can still be used with `cea_backend = "fcea2"`: put `FCEA2.exe`, `thermo.lib` and `trans.lib` into `/NASA_CEA`. The backend can also be set with the environment variable `LEAT_CEA_BACKEND` (`open` or `fcea2`). Both backends give the same results within the output precision of FCEA2: equilibrium totals within 0.02 %; frozen results deviate by up to a few percent for minor species because FCEA2 writes the frozen nozzle exit composition with 5 decimals only (see changelog V1.2.0). NASA CEA is licensed under the Apache License 2.0; `get_cea.py` stores its LICENSE.txt and NOTICE.txt next to the program.
+  - You can still calculate the trajectory and use emission indices without NASA CEA (`use_nasa_cea = False`).
 
 - Update all required data files in the `input_data` folder:
 
@@ -117,16 +121,19 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 │   ├── scenarios_GMD_emission.xlsx    # GMD paper examples
 │   ├── trajectory_2023-013_Starlink5492_input.csv    # Optional
 │   └── recovery/               # Booster return telemetry templates
-├── NASA_CEA/                   # NASA CEA tool and related files
+├── NASA_CEA/                   # FCEA2.exe, thermo.lib, trans.lib (cea_backend = "fcea2")
+│   └── open/                   # Open-source NASA CEA v3.3.4 (python scripts/get_cea.py)
 ├── output_data/                # Folder for storing output results
 │   ├── data_raw/               # Raw output files
 │   ├── emissions/              # Emission results
 │   ├── trajectory/             # Trajectory and atmospheric data
 ├── scripts/                    # Helper scripts
+│   ├── cea_interface.py        # NASA CEA backends (open-source CEA or FCEA2)
 │   ├── config_compat.py        # Old config names (before V1.2.0) with deprecation warning
 │   ├── data_processing.py
 │   ├── emissions.py
 │   ├── emissions_recovery.py   # Recovery emissions incl. bow shock
+│   ├── get_cea.py              # Downloads the open-source NASA CEA v3.3.4
 │   ├── trajectory.py
 │   └── trajectory_recovery.py  # Recovery trajectory from templates
 ├── cleanup_output_data.py      # Script to clear output data
@@ -159,7 +166,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
    - Pressure, speed of sound, isentropic exponent and gas constant are taken from the local NRLMSIS gas mixture.
 
 3. **NASA CEA Configuration**:
-   - NASA CEA requires proper setup in the `NASA_CEA` folder.
+   - NASA CEA requires the program of the selected backend: `NASA_CEA/open/` (`python scripts/get_cea.py`) or FCEA2 in `NASA_CEA/`.
    - Special fuels can be defined in more detail in `config.py` under `special_fuels`.
 
 4. **Booster Recovery**:

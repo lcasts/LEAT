@@ -61,6 +61,8 @@ calculate_emissions = True
 use_emission_indices = True
 emission_index_method = "Barker2024_seco" #e.g. stoichiometric, LEAT, Barker2024_seco
 use_nasa_cea = True
+cea_backend = "open"                # NASA CEA program: "open" = open-source NASA CEA v3.3.4 (github.com/nasa/cea, install with: python scripts/get_cea.py), "fcea2" = FCEA2.exe
+cea_backend = os.environ.get("LEAT_CEA_BACKEND", cea_backend)   # Optional override by environment variable
 use_cantera = True
 
 # Cantera cannot solve solid propellants; True skips such engines, False drops the Cantera result of the scenario
@@ -207,7 +209,8 @@ output_data_folder_path_trajectory = 'output_data/trajectory'
 output_data_folder_path_nasa_cea = 'output_data/emissions'
 output_data_folder_path_excel = 'output_data/data_raw/excel/'
 output_data_folder_path_raw = 'output_data/data_raw/txt/'
-nasa_cea_folder_path = r'NASA_CEA\\'
+nasa_cea_folder_path = r'NASA_CEA\\'                       # FCEA2.exe, thermo.lib and trans.lib (cea_backend = "fcea2")
+cea_open_folder_path = os.path.join('NASA_CEA', 'open')    # cea(.exe), thermo.lib and trans.lib of the open-source NASA CEA (cea_backend = "open")
 
 # Tags
 output_data_trajectory_name = "TRAJ_"
@@ -216,7 +219,7 @@ output_data_raw_name = "RAW_"
 output_data_compression_name = "COMP_"
 
 # Filenames
-nasa_cea_exe = 'FCEA2.exe'
+nasa_cea_exe = 'FCEA2.exe'              # Only used with cea_backend = "fcea2"
 file_name_emission_indices = 'emission_indices.xlsx'
 sheet_name_emission_indices = 'Emission_Indices'
 

@@ -14,6 +14,7 @@ import ast
 import shutil
 import io
 from scripts import data_processing
+from scripts import cea_interface
 from scripts import trajectory
 from scipy.optimize import brentq, fsolve
 
@@ -374,12 +375,10 @@ def create_inp_file(problem, filename, rocket_case=None, df=None, *args):
 def init_directory():
     # Preparation
     # Copy thermo.lib & trans.lib, because they are necessary in main directory for NASA CEA
-    files_to_copy = ["thermo.lib", "trans.lib"]
-    for file in files_to_copy:
-        try:
-            shutil.copy("NASA_CEA" + "/" + file, ".")
-        except FileNotFoundError:
-            pass
+    # thermo.lib & trans.lib of the selected CEA backend (cea_backend in config.py)
+    if use_nasa_cea:
+        cea_interface.check_installation()
+    cea_interface.copy_libraries()
 
 
 # Save files to output data as backup
@@ -456,6 +455,10 @@ def read_plt_file(plt_filename):
 
 # Function to extract data from the .out and .plt file
 def readCEA(problem, filename, rocket_case=None):
+    # The open-source CEA writes no .plt file and another .out format
+    if cea_interface.backend() == "open":
+        return cea_interface.read_out(problem, filename, rocket_case)
+
     # Function to read .out file of rocket problem (eq. and frozen)
     def read_rocket(rocket_case):
         equilibrium_data = []
@@ -1529,20 +1532,10 @@ def run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_laun
             problem = "rocket"
             # Creat .inp file, run NASA CEA & read results
             create_inp_file(problem, filename, rocket_case, df=row)
-            process = subprocess.Popen(
-                [nasa_cea_folder_path + nasa_cea_exe],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.DEVNULL,  # Suppresses standard output
-                stderr=subprocess.PIPE      # Catch error output
-            )
-
-            process.stdin.write(f"{filename}\n".encode())
-            process.stdin.close()
-            process.wait()  # Wait until process is finished
+            returncode, error_message = cea_interface.run_cea(filename)
 
             # Check for errors
-            if process.returncode != 0:
-                error_message = process.stderr.read().decode()
+            if returncode != 0:
                 print("Error while executing NASA CEA:", error_message)
                 continue
             #Process the output file
@@ -1558,22 +1551,10 @@ def run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_laun
                 s_name = row["phase"] + "_rocket" + "_OC"
                 problem = "rocket_oc"
                 create_inp_file(problem, filename, rocket_case, df=row)
-                #subprocess.run(["echo", filename, "|", nasa_cea_folder_path + nasa_cea_exe], shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                
-                process = subprocess.Popen(
-                    [nasa_cea_folder_path + nasa_cea_exe],
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.DEVNULL,  # Suppresses standard output
-                    stderr=subprocess.PIPE      # Catch error output
-                )
-
-                process.stdin.write(f"{filename}\n".encode())
-                process.stdin.close()
-                process.wait()  # Wait until process is finished
+                returncode, error_message = cea_interface.run_cea(filename)
 
                 # Check for errors
-                if process.returncode != 0:
-                    error_message = process.stderr.read().decode()
+                if returncode != 0:
                     print("Error while executing NASA CEA:", error_message)
                     continue
                 #Process the output file
@@ -1788,20 +1769,10 @@ def run_nasa_cea(df_trajectory_results_cleaned, df_phases, df_scenarios, df_laun
 
                             try:
                                 # Execute NASA CEA
-                                process = subprocess.Popen(
-                                    [nasa_cea_folder_path + nasa_cea_exe],
-                                    stdin=subprocess.PIPE,
-                                    stdout=subprocess.DEVNULL,  # Suppresses standard output
-                                    stderr=subprocess.PIPE      # Catch error output
-                                )
-
-                                process.stdin.write(f"{afterburning_filename}\n".encode())
-                                process.stdin.close()
-                                process.wait()  # Wait until process is finished
+                                returncode, error_message = cea_interface.run_cea(afterburning_filename)
 
                                 # Check for errors
-                                if process.returncode != 0:
-                                    error_message = process.stderr.read().decode()
+                                if returncode != 0:
                                     print("Error while executing NASA CEA:", error_message)
                                     continue
                                 #Process the output file

@@ -4,9 +4,11 @@ V1.2.0 (unreleased)
 Changed
 - Renamed "emission factors" to "emission indices" (EI) as in the GMD paper and LEAT V1.0.2: config parameters use_emission_indices, emission_index_method, file_name_emission_indices and sheet_name_emission_indices, input file input_data/emission_indices.xlsx with sheet Emission_Indices, output files *_Emission_Indices.csv, function emissions.emission_indices(), variable names, comments and README
 - Message of the NASA CEA fallback names the emission indices of emission_index_method instead of stoichiometric factors
+- NASA CEA: the open-source NASA CEA v3.3.4 (https://github.com/nasa/cea, Apache-2.0) replaces the closed FCEA2.exe as default (cea_backend = "open"); FCEA2 remains available with cea_backend = "fcea2" or the environment variable LEAT_CEA_BACKEND. New scripts/cea_interface.py runs both backends and reads the v3 .out file into the same data as the FCEA2 .out/.plt files (v3 writes no .plt). For v3 the .inp files are adapted: species names without '*', p,bar instead of p,(bar), 'long' output precision, and shock reactants as mole fractions summing to 1 (v3.3.4 fails for shock reactants given as wt, and its shock result depends on the scale of the moles). Runs that end with NaN in the .out file are treated as failed. New scripts/get_cea.py downloads cea, thermo.lib and trans.lib of v3.3.4 into NASA_CEA/open/ with SHA-256 check
+- Comparison of both backends for the three GMD use cases (Starlink 5492, Starship IFT-8 with RTLS return, Ariane VA263; Starlink with ADSL return) with recovery switched on: equilibrium (ascent and recovery incl. bow shock) agrees within 0.02 % for the totals of all species above 1 ppm of the emitted mass (NO within 0.007 %, CO2 and H2O within 0.001 %), profiles within 0.23 %. Frozen results deviate by up to 3 % in totals (NO up to 2.4 %, CO2 up to 0.22 %) and up to 12 % in single rows, because FCEA2 writes the frozen nozzle exit composition with 5 decimals only; with this rounding applied to v3 the deviation drops to 0.012 % (totals) and 0.12 % (profiles). The fcea2 backend gives results identical to V1.1.0
 Deprecated
 - Old config names (use_emission_factors, emission_factor_method, file_name_emission_factors, sheet_name_emission_factors), the file name emission_factors.xlsx, the sheet name Emission_Factors and emissions.emission_factors() still work with a FutureWarning (scripts/config_compat.py)
-Results are identical to V1.1.0.
+Results with cea_backend = "fcea2" are identical to V1.1.0.
 
 V1.1.0 (2026-11)
 Added
