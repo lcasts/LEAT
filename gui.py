@@ -30,12 +30,20 @@ R_EARTH_KM = 6378.388
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-# Colors (categorical order fixed; emissions use one orange ramp)
-SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
-EMISSION_SCALE = [[0.0, "#fde3cf"], [0.35, "#f9a66f"], [0.65, "#f47230"], [1.0, "#8a3610"]]
-TRAJECTORY_COLOR = "#257de0"
-RECOVERY_COLOR = "#6a4ce2"
-GRID = "#e6e6e6"
+# Plot style of the LEAT/REAT figures of the dissertation (matplotlib): fixed colour per species
+# (Paul Tol vibrant), other species in the fixed Okabe-Ito order, open axes, light major grid.
+SPECIES_COLORS = {
+    "CO2": "#0077BB", "H2O": "#33BBEE", "CO": "#EE7733", "H2": "#009988",
+    "OH": "#CC3311", "O2": "#EE3377", "O": "#000000", "HO2": "#AA3377",
+    "H2O2": "#997700", "AL2O3(a)": "#882255", "AL2O3(L)": "#CC6677", "HCL": "#117733",
+    "C(gr)": "#332288",
+}
+SERIES = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#000000", "#7B3294"]
+FONT = "TeX Gyre Heros, Nimbus Sans, Helvetica, Arial, sans-serif"
+EMISSION_SCALE = [[0.0, "#FFF7BC"], [0.25, "#FEC44F"], [0.5, "#FB9A29"], [0.75, "#CC4C02"], [1.0, "#662506"]]  # Tol YlOrBr
+TRAJECTORY_COLOR = "#0077BB"
+RECOVERY_COLOR = "#EE3377"
+GRID = "rgba(0, 0, 0, 0.14)"
 TEXT2 = "#666666"
 
 TRAJECTORY_COLUMNS = ["t", "h", "date", "lon", "lat", "v", "d_m", "active_phases", "time_interval"]
@@ -142,7 +150,7 @@ def globe_figure(cam):
         scene=dict(xaxis=dict(visible=False), yaxis=dict(visible=False), zaxis=dict(visible=False),
                    aspectmode="data", bgcolor="white",
                    camera=cam),
-        margin=dict(l=0, r=0, t=10, b=0), height=640, paper_bgcolor="white",
+        margin=dict(l=0, r=0, t=10, b=0), height=640, paper_bgcolor="white", font=dict(family=FONT, size=13, color="black"),
         legend=dict(orientation="h", yanchor="bottom", y=0.01, xanchor="left", x=0.01))
     return fig
 
@@ -171,12 +179,26 @@ def binned(data, coord, edges, species):
     return pd.DataFrame(share.T @ mass / width[:, None], index=edges[:-1] + width / 2, columns=species)
 
 
+def species_colors(species):
+    """Fixed colour per species as in the dissertation figures; others take the Okabe-Ito order."""
+    fallback = iter(c for c in SERIES if c not in SPECIES_COLORS.values())
+    return {s: SPECIES_COLORS.get(s) or next(fallback, "#555555") for s in species}
+
+
 def base_layout(fig, xtitle, ytitle, height=380, xlog=False):
-    fig.update_layout(template="simple_white", height=height, margin=dict(l=60, r=20, t=30, b=50),
-                      font=dict(size=13), hovermode="closest",
-                      legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0))
-    fig.update_xaxes(title=xtitle, showgrid=True, gridcolor=GRID, type="log" if xlog else "linear")
-    fig.update_yaxes(title=ytitle, showgrid=True, gridcolor=GRID)
+    """Matplotlib look of the dissertation: open axes, outside ticks, light major grid, legend without frame."""
+    axis = dict(showline=True, linecolor="black", linewidth=0.8, mirror=False, ticks="outside", tickcolor="black",
+                ticklen=4, tickwidth=0.8, showgrid=True, gridcolor=GRID, gridwidth=0.5, zeroline=False,
+                title_font=dict(size=14), tickfont=dict(size=13), exponentformat="power")
+    fig.update_layout(template="none", height=height, margin=dict(l=70, r=20, t=30, b=55),
+                      font=dict(family=FONT, size=13, color="black"), hovermode="closest",
+                      paper_bgcolor="white", plot_bgcolor="white",
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0,
+                                  bgcolor="rgba(0,0,0,0)", borderwidth=0))
+    fig.update_xaxes(title=xtitle, type="log" if xlog else "linear", **axis)
+    if xlog:
+        fig.update_xaxes(dtick=1, minor=dict(ticks="outside", ticklen=2, tickcolor="black", showgrid=False))
+    fig.update_yaxes(title=ytitle, **axis)
     return fig
 
 
@@ -407,11 +429,11 @@ def complete_template(df):
 def template_preview(df, title):
     burn = df[df["d_m"] > 0]
     c1, c2 = st.columns(2)
-    for box, x, xlabel in ((c1, "t", "Time [s]"), (c2, "downrange_km", "Downrange [km]")):
-        fig = go.Figure(go.Scatter(x=df[x], y=df["h"], mode="lines", name="Booster", line=dict(color=RECOVERY_COLOR, width=2)))
+    for box, x, xlabel in ((c1, "t", "Time / s"), (c2, "downrange_km", "Downrange / km")):
+        fig = go.Figure(go.Scatter(x=df[x], y=df["h"], mode="lines", name="Booster", line=dict(color=RECOVERY_COLOR, width=1.6)))
         fig.add_trace(go.Scatter(x=burn[x], y=burn["h"], mode="markers", name="Burning (d_m > 0)",
-                                 marker=dict(color=SERIES[1], size=6)))
-        box.plotly_chart(base_layout(fig, xlabel, "Altitude [km]", 300), width="stretch")
+                                 marker=dict(color="#EE7733", size=5)))
+        box.plotly_chart(base_layout(fig, xlabel, "Altitude / km", 300), width="stretch")
     st.caption(f"{title}: {len(df)} rows, t = {df['t'].min():.0f} to {df['t'].max():.0f} s, "
                f"max. altitude {df['h'].max():.0f} km, downrange {df['downrange_km'].max():.0f} km, "
                f"propellant {df['d_m'].sum() / 1e3:,.1f} t (one booster).")
@@ -593,7 +615,7 @@ def results_page():
         zoom = a2.slider("Zoom (1 = whole trajectory)", 0.05, 4.0, 1.0, 0.05, key="z1")
         colour = a3.selectbox("Colour", ["Altitude", "Velocity", "Time"], key="c1")
         fig = globe_figure(camera([df] + ([df_rec] if show_rec else []), exag, zoom))
-        col = {"Altitude": ("h", "Altitude [km]"), "Velocity": ("v", "Velocity [m/s]"), "Time": ("t", "Time [s]")}[colour]
+        col = {"Altitude": ("h", "Altitude / km"), "Velocity": ("v", "Velocity / m s<sup>−1</sup>"), "Time": ("t", "Time / s")}[colour]
         x, y, z = to_xyz(df["lon"], df["lat"], df["h"], exag)
         fig.add_trace(go.Scatter3d(
             x=x, y=y, z=z, mode="lines+markers", name="Ascent",
@@ -614,13 +636,13 @@ def results_page():
         st.plotly_chart(fig, width="stretch")
         st.caption(f"Altitude drawn {exag}x exaggerated. Drag to rotate, scroll to zoom. Coastlines: Natural Earth 1:110m.")
         c1, c2 = st.columns(2)
-        f1 = go.Figure(go.Scatter(x=df["t"], y=df["h"], mode="lines", line=dict(color=TRAJECTORY_COLOR, width=2), name="Ascent"))
-        f2 = go.Figure(go.Scatter(x=df["t"], y=df["v"], mode="lines", line=dict(color=TRAJECTORY_COLOR, width=2), name="Ascent"))
+        f1 = go.Figure(go.Scatter(x=df["t"], y=df["h"], mode="lines", line=dict(color=TRAJECTORY_COLOR, width=1.6), name="Ascent"))
+        f2 = go.Figure(go.Scatter(x=df["t"], y=df["v"], mode="lines", line=dict(color=TRAJECTORY_COLOR, width=1.6), name="Ascent"))
         if show_rec:
-            f1.add_trace(go.Scatter(x=df_rec["t"], y=df_rec["h"], mode="lines", line=dict(color=RECOVERY_COLOR, width=2), name="Booster return"))
-            f2.add_trace(go.Scatter(x=df_rec["t"], y=df_rec["v"], mode="lines", line=dict(color=RECOVERY_COLOR, width=2), name="Booster return"))
-        c1.plotly_chart(base_layout(f1, "Time [s]", "Altitude [km]"), width="stretch")
-        c2.plotly_chart(base_layout(f2, "Time [s]", "Velocity [m/s]"), width="stretch")
+            f1.add_trace(go.Scatter(x=df_rec["t"], y=df_rec["h"], mode="lines", line=dict(color=RECOVERY_COLOR, width=1.6), name="Booster return"))
+            f2.add_trace(go.Scatter(x=df_rec["t"], y=df_rec["v"], mode="lines", line=dict(color=RECOVERY_COLOR, width=1.6), name="Booster return"))
+        c1.plotly_chart(base_layout(f1, "Time / s", "Altitude / km"), width="stretch")
+        c2.plotly_chart(base_layout(f2, "Time / s", "Velocity / m s<sup>−1</sup>"), width="stretch")
 
     with tab_em:
         b1, b2, b3, b4 = st.columns(4)
@@ -649,7 +671,7 @@ def results_page():
             fig.add_trace(go.Scatter3d(
                 x=x, y=y, z=z, mode="markers", name=name,
                 marker=dict(size=4 if name == "Ascent" else 3, color=c, colorscale=EMISSION_SCALE, cmin=cmin, cmax=cmax,
-                            colorbar=dict(title=f"{sp} [kg/km]" + (" (log10)" if logc else ""), len=0.6, thickness=14) if name == "Ascent" else None,
+                            colorbar=dict(title=(f"log<sub>10</sub>({sp} / kg km<sup>−1</sup>)" if logc else f"{sp} / kg km<sup>−1</sup>"), len=0.6, thickness=14) if name == "Ascent" else None,
                             showscale=name == "Ascent", symbol="circle" if name == "Ascent" else "diamond"),
                 customdata=np.c_[d["t"], d["h"], d[sp], dens],
                 hovertemplate="t = %{customdata[0]:.1f} s<br>h = %{customdata[1]:.1f} km<br>"
@@ -675,15 +697,16 @@ def results_page():
             # Altitude profile
             edges = np.arange(np.floor(data["h"].min() / dh) * dh, data["h"].max() + dh, dh)
             prof = binned(data, "h", edges, sel)
+            col_of = species_colors(sel)
             fig = go.Figure()
             for i, s in enumerate(sel):
                 y = prof.index.astype(float)
                 xv = prof[s].where(prof[s] > 1e-6 * prof[s].max()) if logx else prof[s]
-                fig.add_trace(go.Scatter(x=xv, y=y, mode="lines", name=s, line=dict(color=SERIES[i], width=2, shape="vhv"),
+                fig.add_trace(go.Scatter(x=xv, y=y, mode="lines", name=s, line=dict(color=col_of[s], width=1.6, shape="vhv"),
                                          hovertemplate=f"{s}: " + "%{x:.4g} kg/km<br>h = %{y:.1f} km<extra></extra>"))
-            st.plotly_chart(base_layout(fig, "Emission per km altitude [kg/km]", "Altitude [km]", 480, logx), width="stretch")
+            st.plotly_chart(base_layout(fig, "Emission per altitude / kg km<sup>−1</sup>", "Altitude / km", 480, logx), width="stretch")
             c1, c2 = st.columns(2)
-            for box, coord, label in ((c1, "lon", "Longitude [deg]"), (c2, "lat", "Latitude [deg]")):
+            for box, coord, label in ((c1, "lon", "Longitude / °"), (c2, "lat", "Latitude / °")):
                 lo, hi = data[coord].min(), data[coord].max()
                 edges = np.arange(np.floor(lo / dl) * dl, hi + dl, dl)
                 if len(edges) < 2:
@@ -693,10 +716,12 @@ def results_page():
                 for i, s in enumerate(sel):
                     yv = dist[s].where(dist[s] > 1e-6 * dist[s].max()) if logx else dist[s]
                     fig.add_trace(go.Scatter(x=dist.index.astype(float), y=yv, mode="lines", name=s,
-                                             line=dict(color=SERIES[i], width=2, shape="hvh"),
+                                             line=dict(color=col_of[s], width=1.6, shape="hvh"),
                                              hovertemplate=f"{s}: " + "%{y:.4g} kg/deg<br>" + coord + " %{x:.2f}°<extra></extra>"))
-                fig = base_layout(fig, label, "Emission per degree [kg/deg]", 380)
+                fig = base_layout(fig, label, "Emission per degree / kg °<sup>−1</sup>", 380)
                 fig.update_yaxes(type="log" if logx else "linear")
+                if logx:
+                    fig.update_yaxes(dtick=1, minor=dict(ticks="outside", ticklen=2, tickcolor="black", showgrid=False))
                 box.plotly_chart(fig, width="stretch")
             # Ground track map
             sp_map = sel[0]
@@ -708,12 +733,12 @@ def results_page():
             m = data[data[sp_map] > 0]
             fig.add_trace(go.Scatter(x=m["lon"], y=m["lat"], mode="markers", name=sp_map,
                                      marker=dict(size=7, color=np.log10(m[sp_map]), colorscale=EMISSION_SCALE,
-                                                 colorbar=dict(title=f"log10 {sp_map} [kg/row]", thickness=14)),
+                                                 colorbar=dict(title=f"log<sub>10</sub>({sp_map} / kg per row)", thickness=14)),
                                      customdata=np.c_[m["h"], m[sp_map]],
                                      hovertemplate="lon %{x:.2f}°, lat %{y:.2f}°<br>h = %{customdata[0]:.1f} km<br>"
                                                    + sp_map + ": %{customdata[1]:.4g} kg<extra></extra>"))
             pad = max(2.0, 0.15 * max(data["lon"].max() - data["lon"].min(), data["lat"].max() - data["lat"].min()))
-            fig = base_layout(fig, "Longitude [deg]", "Latitude [deg]", 480)
+            fig = base_layout(fig, "Longitude / °", "Latitude / °", 480)
             fig.update_xaxes(range=[data["lon"].min() - pad, data["lon"].max() + pad])
             fig.update_yaxes(range=[data["lat"].min() - pad, data["lat"].max() + pad], scaleanchor="x", scaleratio=1)
             st.markdown(f"**Ground track: {sp_map} per row**")
