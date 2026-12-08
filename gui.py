@@ -179,6 +179,12 @@ def binned(data, coord, edges, species):
     return pd.DataFrame(share.T @ mass / width[:, None], index=edges[:-1] + width / 2, columns=species)
 
 
+def pdf_button(box, make_pdf, file_name, key):
+    """Download button for the matplotlib PDF of a plot (dissertation format); the PDF is made on click."""
+    box.download_button("PDF (160 mm, dissertation format)", data=make_pdf, file_name=file_name,
+                        mime="application/pdf", key=key, icon=":material/download:")
+
+
 def species_colors(species):
     """Fixed colour per species as in the dissertation figures; others take the Okabe-Ito order."""
     fallback = iter(c for c in SERIES if c not in SPECIES_COLORS.values())
@@ -223,9 +229,13 @@ def strip_ansi(text):
     return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
 
-def start_run(scenario_row, settings, user_trajectory, recovery_template=None):
-    name = re.sub(r"[^A-Za-z0-9_.-]+", "_", scenario_row["scenario"])
-    folder = os.path.join(GUI_RUNS, dt.datetime.now().strftime("%Y-%m-%d_%H%M%S") + "_" + name)
+def new_run_folder(scenario_name):
+    name = re.sub(r"[^A-Za-z0-9_.-]+", "_", scenario_name)
+    return os.path.join(GUI_RUNS, dt.datetime.now().strftime("%Y-%m-%d_%H%M%S") + "_" + name)
+
+
+def start_run(scenario_row, settings, user_trajectory, recovery_template=None, folder=None):
+    folder = folder or new_run_folder(scenario_row["scenario"])
     os.makedirs(folder, exist_ok=True)
     df = pd.DataFrame([scenario_row]).set_index("scenario")
     df["note"] = "LEAT GUI"
@@ -391,7 +401,17 @@ def emission_tab(cfg):
     settings["afterburning"] = a1.checkbox("Afterburning", bool(cfg.afterburning))
     probs = ["hp", "tp", "uv"]
     settings["problem_afterburning"] = a2.selectbox("CEA problem", probs, index=probs.index(cfg.problem_afterburning))
-    settings["x_ab"] = a3.number_input("Uncertainty factor x_ab", 0.0, None, float(cfg.x_ab))
+    xab_text = a3.text_input("Uncertainty factor x_ab (one or more, comma separated)", f"{cfg.x_ab:g}",
+                             help="Several values, e.g. 1, 2, 4, 8: LEAT runs once per value; the results can be compared "
+                                  "in the result window. x_ab only changes NASA CEA and Cantera with afterburning.")
+    try:
+        values = sorted({float(v) for v in re.split(r"[,; ]+", xab_text.strip()) if v})
+    except ValueError:
+        a3.error("Numbers separated by commas, e.g. 1, 2, 4")
+        values = [float(cfg.x_ab)]
+    values = [v for v in values if v > 0] or [float(cfg.x_ab)]
+    settings["x_ab"] = values[0]
+    settings["x_ab_values"] = values
     bal = ["gross", "net"]
     settings["afterburning_balance"] = a4.selectbox("Air balance", bal, index=bal.index(cfg.afterburning_balance))
     return settings
@@ -521,20 +541,38 @@ def input_page():
         if (rec_settings["calculate_recovery"] and rec_template is None
                 and st.session_state.get("rec_template_source") == "Own template (CSV)"):
             st.warning("Own booster return template chosen but not uploaded: the default template is used.")
+        xab_values = em_settings["x_ab_values"]
+        if len(xab_values) > 1:
+            st.markdown(f"**x_ab:** {', '.join(f'{v:g}' for v in xab_values)} ({len(xab_values)} runs, compared in the result window)")
+            if not (em_settings["afterburning"] and (em_settings["use_nasa_cea"] or em_settings["use_cantera"])):
+                st.warning("x_ab only changes NASA CEA and Cantera with afterburning; with the current settings all runs are equal.")
         if st.button("Run LEAT", type="primary", disabled=st.session_state.get("running", False)):
-            config_values = {**traj_settings, **em_settings, **rec_settings,
-                             "file_name_launch_vehicle": lv_file}
-            settings = {"config": config_values, "use_user_trajectory": own,
-                        "fill_d_m": bool(own and user_df.attrs.get("fill_d_m")), "template_file": scen_file,
-                        "use_recovery_template": rec_template is not None}
-            folder = start_run(scenario, settings, user_df, rec_template)
-            st.info(f"Run folder: {os.path.relpath(folder, ROOT)}")
+            em = {k: v for k, v in em_settings.items() if k != "x_ab_values"}
+            parent = new_run_folder(scenario["scenario"]) if len(xab_values) > 1 else None
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+                with open(os.path.join(parent, "x_ab_group.json"), "w", encoding="utf-8") as f:
+                    json.dump({"x_ab": xab_values, "scenario": scenario["scenario"]}, f, indent=2)
+            st.info(f"Run folder: {os.path.relpath(parent or new_run_folder(scenario['scenario']), ROOT)}")
             st.session_state["running"] = True
+            ok = True
             with st.status("LEAT is running ...", expanded=True) as status:
-                code = run_leat(folder, st.empty())
-                ok = code == 0 and emission_files(folder) or (code == 0 and not em_settings["calculate_emissions"])
+                for i, xab in enumerate(xab_values, start=1):
+                    config_values = {**traj_settings, **em, **rec_settings, "x_ab": xab, "file_name_launch_vehicle": lv_file}
+                    settings = {"config": config_values, "use_user_trajectory": own,
+                                "fill_d_m": bool(own and user_df.attrs.get("fill_d_m")), "template_file": scen_file,
+                                "use_recovery_template": rec_template is not None}
+                    sub = os.path.join(parent, f"x_ab_{xab:g}") if parent else None
+                    folder = start_run(scenario, settings, user_df, rec_template, sub)
+                    if parent:
+                        status.update(label=f"LEAT is running: x_ab = {xab:g} ({i}/{len(xab_values)}) ...")
+                    code = run_leat(folder, st.empty())
+                    ok = ok and (code == 0 and bool(emission_files(folder)) or (code == 0 and not em["calculate_emissions"]))
+                    if not ok:
+                        break
                 status.update(label="LEAT finished" if ok else f"LEAT stopped (exit code {code}), see the log",
                               state="complete" if ok else "error")
+            folder = parent or folder
             st.session_state["running"] = False
             if ok:
                 st.session_state["result_folder"] = folder
@@ -548,6 +586,18 @@ def load_result(path):
     species = [c for c in df.columns if c not in NON_SPECIES and not c.startswith("T_ab")
                and pd.api.types.is_numeric_dtype(df[c]) and df[c].abs().sum() > 0]
     return df, species
+
+
+DASHES = ["solid", "dash", "dot", "dashdot", "longdash", "longdashdot"]
+
+
+def variants(folder):
+    """x_ab runs of a folder: {label: subfolder}; a single run gives {"": folder}."""
+    subs = [p for p in glob.glob(os.path.join(folder, "x_ab_*")) if os.path.isdir(p)]
+    if not subs:
+        return {"": folder}
+    subs.sort(key=lambda p: float(os.path.basename(p)[5:]))
+    return {f"x_ab = {os.path.basename(p)[5:]}": p for p in subs}
 
 
 def companion_recovery(files, key):
@@ -572,6 +622,16 @@ def results_page():
     if not folder or not os.path.isdir(folder):
         st.info("No results yet. Start a run on the input page.")
         return
+    var = variants(folder)
+    if len(var) > 1:
+        chosen = st.multiselect("x_ab runs to show (several are drawn together in the profiles and the totals)",
+                                list(var), default=list(var))
+        if not chosen:
+            st.info("Choose at least one x_ab run.")
+            return
+    else:
+        chosen = list(var)
+    folder = var[chosen[0]]
     files = emission_files(folder)
     if not files:
         st.warning("No emission files in this folder.")
@@ -585,6 +645,15 @@ def results_page():
     rec_path = companion_recovery(files, key)
     df_rec, rec_species = load_result(rec_path) if rec_path else (None, [])
     show_rec = df_rec is not None and st.checkbox("Include booster return", value=True)
+    # Same result of the other chosen x_ab runs: {label: (ascent, return)}
+    runs = {}
+    for lab in chosen:
+        f_v = emission_files(var[lab])
+        if key in f_v:
+            r_v = companion_recovery(f_v, key)
+            runs[lab] = (pd.read_csv(f_v[key]), pd.read_csv(r_v) if (r_v and show_rec) else None)
+    if len(chosen) > 1:
+        st.caption(f"Key figures, 3D views and per-row data: {chosen[0]}. Profiles, distributions and totals: all chosen x_ab runs.")
     if df_rec is not None:
         log = os.path.join(folder, "run.log")
         used = re.findall(r"\[Recovery\] Loaded template: (.+)", open(log, encoding="utf-8").read()) if os.path.exists(log) else []
@@ -605,6 +674,8 @@ def results_page():
     k3.metric("Max. altitude", f"{df['h'].max():,.1f} km")
     k4.metric("Flight time in file", f"{df['t'].max():,.0f} s")
 
+    from scripts import gui_pdf
+    stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", key.split("  |  ")[0] + "_" + key.split("  |  ")[1])
     tab_traj, tab_em, tab_prof, tab_tab = st.tabs(["Trajectory (3D Earth)", "Emissions along the trajectory",
                                                    "Altitude, longitude and latitude distribution", "Totals and data"])
     lon0, lat0 = float(df["lon"].iloc[0]), float(df["lat"].iloc[0])
@@ -643,6 +714,10 @@ def results_page():
             f2.add_trace(go.Scatter(x=df_rec["t"], y=df_rec["v"], mode="lines", line=dict(color=RECOVERY_COLOR, width=1.6), name="Booster return"))
         c1.plotly_chart(base_layout(f1, "Time / s", "Altitude / km"), width="stretch")
         c2.plotly_chart(base_layout(f2, "Time / s", "Velocity / m s<sup>−1</sup>"), width="stretch")
+        legs = [("Ascent", df, TRAJECTORY_COLOR)] + ([("Booster return", df_rec, RECOVERY_COLOR)] if show_rec else [])
+        for box, ycol, ylabel, name in ((c1, "h", "Altitude / km", "altitude"), (c2, "v", r"Velocity / m$\,$s$^{-1}$", "velocity")):
+            series = [dict(x=d["t"].to_numpy(), y=d[ycol].to_numpy(), label=n, color=c) for n, d, c in legs]
+            pdf_button(box, lambda s=series, yl=ylabel: gui_pdf.lines_pdf(s, "Time / s", yl), f"{stem}_{name}.pdf", f"pdf_{name}")
 
     with tab_em:
         b1, b2, b3, b4 = st.columns(4)
@@ -690,39 +765,64 @@ def results_page():
         frames = [df] + ([df_rec] if show_rec else [])
         data = pd.concat([with_previous(f[["h", "lon", "lat"] + [s for s in sel if s in f.columns]], ["h", "lon", "lat"])
                           for f in frames], ignore_index=True).fillna(0)
+        datas = {}
+        for lab, (a, r) in runs.items():
+            fr = [a] + ([r] if r is not None else [])
+            datas[lab] = pd.concat([with_previous(f[["h", "lon", "lat"] + [s for s in sel if s in f.columns]], ["h", "lon", "lat"])
+                                    for f in fr], ignore_index=True).reindex(columns=["h", "lon", "lat", "h_prev", "lon_prev", "lat_prev"] + sel).fillna(0)
+        multi = len(datas) > 1
+        allh = pd.concat([d[["h", "lon", "lat"]] for d in datas.values()])
+
+        def trace_name(s, lab):
+            return f"{s}, {lab}" if multi else s
+
         if not sel:
             st.info("Choose at least one species.")
         else:
             logx = st.checkbox("Logarithmic emission axis", True)
+            if multi:
+                st.caption("Colour: species; line style: x_ab run (" + ", ".join(f"{lab}: {DASHES[j % len(DASHES)]}" for j, lab in enumerate(datas)) + ").")
             # Altitude profile
-            edges = np.arange(np.floor(data["h"].min() / dh) * dh, data["h"].max() + dh, dh)
-            prof = binned(data, "h", edges, sel)
+            edges = np.arange(np.floor(allh["h"].min() / dh) * dh, allh["h"].max() + dh, dh)
             col_of = species_colors(sel)
             fig = go.Figure()
-            for i, s in enumerate(sel):
-                y = prof.index.astype(float)
-                xv = prof[s].where(prof[s] > 1e-6 * prof[s].max()) if logx else prof[s]
-                fig.add_trace(go.Scatter(x=xv, y=y, mode="lines", name=s, line=dict(color=col_of[s], width=1.6, shape="vhv"),
-                                         hovertemplate=f"{s}: " + "%{x:.4g} kg/km<br>h = %{y:.1f} km<extra></extra>"))
+            pdf_series = []
+            for j, (lab, d) in enumerate(datas.items()):
+                prof = binned(d, "h", edges, sel)
+                for s in sel:
+                    y = prof.index.astype(float)
+                    xv = prof[s].where(prof[s] > 1e-6 * prof[s].max()) if logx else prof[s]
+                    fig.add_trace(go.Scatter(x=xv, y=y, mode="lines", name=trace_name(s, lab),
+                                             line=dict(color=col_of[s], width=1.6, shape="vhv", dash=DASHES[j % len(DASHES)]),
+                                             hovertemplate=f"{trace_name(s, lab)}: " + "%{x:.4g} kg/km<br>h = %{y:.1f} km<extra></extra>"))
+                    pdf_series.append(dict(values=prof[s].to_numpy(), label=trace_name(s, lab), color=col_of[s], linestyle_index=j))
             st.plotly_chart(base_layout(fig, "Emission per altitude / kg km<sup>−1</sup>", "Altitude / km", 480, logx), width="stretch")
+            pdf_button(st, lambda e=edges, sr=pdf_series, lg=logx: gui_pdf.stairs_pdf(
+                e, sr, r"Emission per altitude / kg$\,$km$^{-1}$", "Altitude / km", lg, horizontal=True),
+                f"{stem}_altitude_profile.pdf", "pdf_profile")
             c1, c2 = st.columns(2)
             for box, coord, label in ((c1, "lon", "Longitude / °"), (c2, "lat", "Latitude / °")):
-                lo, hi = data[coord].min(), data[coord].max()
+                lo, hi = allh[coord].min(), allh[coord].max()
                 edges = np.arange(np.floor(lo / dl) * dl, hi + dl, dl)
                 if len(edges) < 2:
                     edges = np.array([lo - dl / 2, lo + dl / 2])
-                dist = binned(data, coord, edges, sel)
                 fig = go.Figure()
-                for i, s in enumerate(sel):
-                    yv = dist[s].where(dist[s] > 1e-6 * dist[s].max()) if logx else dist[s]
-                    fig.add_trace(go.Scatter(x=dist.index.astype(float), y=yv, mode="lines", name=s,
-                                             line=dict(color=col_of[s], width=1.6, shape="hvh"),
-                                             hovertemplate=f"{s}: " + "%{y:.4g} kg/deg<br>" + coord + " %{x:.2f}°<extra></extra>"))
+                pdf_series = []
+                for j, (lab, d) in enumerate(datas.items()):
+                    dist = binned(d, coord, edges, sel)
+                    for s in sel:
+                        yv = dist[s].where(dist[s] > 1e-6 * dist[s].max()) if logx else dist[s]
+                        fig.add_trace(go.Scatter(x=dist.index.astype(float), y=yv, mode="lines", name=trace_name(s, lab),
+                                                 line=dict(color=col_of[s], width=1.6, shape="hvh", dash=DASHES[j % len(DASHES)]),
+                                                 hovertemplate=f"{trace_name(s, lab)}: " + "%{y:.4g} kg/deg<br>" + coord + " %{x:.2f}°<extra></extra>"))
+                        pdf_series.append(dict(values=dist[s].to_numpy(), label=trace_name(s, lab), color=col_of[s], linestyle_index=j))
                 fig = base_layout(fig, label, "Emission per degree / kg °<sup>−1</sup>", 380)
                 fig.update_yaxes(type="log" if logx else "linear")
                 if logx:
                     fig.update_yaxes(dtick=1, minor=dict(ticks="outside", ticklen=2, tickcolor="black", showgrid=False))
                 box.plotly_chart(fig, width="stretch")
+                pdf_button(box, lambda e=edges, sr=pdf_series, lg=logx, xl=label: gui_pdf.stairs_pdf(
+                    e, sr, xl, r"Emission per degree / kg$\,$deg$^{-1}$", lg), f"{stem}_{coord}_distribution.pdf", f"pdf_{coord}")
             # Ground track map
             sp_map = sel[0]
             fig = go.Figure()
@@ -743,6 +843,8 @@ def results_page():
             fig.update_yaxes(range=[data["lat"].min() - pad, data["lat"].max() + pad], scaleanchor="x", scaleratio=1)
             st.markdown(f"**Ground track: {sp_map} per row**")
             st.plotly_chart(fig, width="stretch")
+            pdf_button(st, lambda lo=m["lon"].to_numpy(), la=m["lat"].to_numpy(), v=m[sp_map].to_numpy(), s=sp_map, pd_=pad: gui_pdf.ground_track_pdf(
+                coastlines(), lo, la, v, f"log$_{{10}}$({s} / kg per row)", pd_), f"{stem}_ground_track_{sp_map}.pdf", "pdf_ground")
 
     with tab_tab:
         tab = pd.DataFrame({"Species": totals.index, "Mass [t]": totals.values / 1e3,
@@ -750,6 +852,18 @@ def results_page():
         st.dataframe(tab, width="stretch", hide_index=True,
                      column_config={"Mass [t]": st.column_config.NumberColumn(format="%.4g"),
                                     "Share of total_sum_species [%]": st.column_config.NumberColumn(format="%.3g")})
+        if len(runs) > 1:
+            comp = {}
+            for lab, (a, r) in runs.items():
+                s_ = a.drop(columns=[c for c in a.columns if c in NON_SPECIES or c.startswith("T_ab")], errors="ignore").select_dtypes("number").sum()
+                if r is not None:
+                    s_ = s_.add(r.drop(columns=[c for c in r.columns if c in NON_SPECIES or c.startswith("T_ab")], errors="ignore").select_dtypes("number").sum(), fill_value=0)
+                comp[f"{lab} / t"] = s_ / 1e3
+            tab = pd.DataFrame(comp).loc[lambda x: x.max(axis=1) > 0].sort_values(list(comp)[0], ascending=False)
+            tab = tab.rename_axis("Species").reset_index()
+            st.markdown("**Totals of the chosen x_ab runs**")
+            st.dataframe(tab, width="stretch", hide_index=True,
+                         column_config={c: st.column_config.NumberColumn(format="%.4g") for c in comp})
         st.download_button("Download totals (CSV)", tab.to_csv(index=False).encode("utf-8"), "totals.csv", "text/csv")
         with st.expander("Emission data per row"):
             st.dataframe(df, width="stretch")
