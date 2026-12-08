@@ -111,17 +111,26 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
   streamlit run gui.py
   ```
   The GUI opens in the browser (http://localhost:8501).
-- **Input window**: one tab per step (scenario, trajectory, emissions, booster return, run). A scenario of the scenario files serves as template; launch vehicle and launch site are chosen from the databases. Instead of the trajectory calculation an own trajectory can be loaded as CSV with the columns `t` [s], `h` [km], `lon`, `lat` [deg], `v` [m/s] and `d_m` [kg propellant since the previous row], optionally `date`; the active stages per row are taken from the launch vehicle of the scenario. Without `d_m` the nominal mass flow of the stages can be used (no throttling, so it overestimates throttled flights). Settings not shown keep their value from `config.py`.
+- **Input window**: one tab per step (scenario, trajectory, emissions, booster return, run). A scenario of the scenario files serves as template; launch vehicle and launch site are chosen from the databases. Instead of the trajectory calculation an own trajectory can be loaded as CSV with the columns `t` [s], `h` [km], `lon`, `lat` [deg], `v` [m/s] and `d_m` [kg propellant since the previous row], optionally `date`; the active stages per row are taken from the launch vehicle of the scenario. Without `d_m` the nominal mass flow of the stages can be used (no throttling, so it overestimates throttled flights). Settings not shown keep their value from `config.py`. Input labels give quantity and unit as "quantity / unit".
+- **Settings of an earlier run**: *Load the settings of an earlier run* fills all tabs with the scenario, the settings, the x_ab values, the parameter study and an own trajectory or template of a former GUI run; the new run gets a new folder.
+- **Check before the start**: the tab *Run* checks the inputs and marks each point with ✓, ⚠ or ✗: launch date, engines of the launch vehicle in the Engine sheet, emission indices of the chosen method for all fuels of the vehicle, NASA CEA program present, Cantera installed and solid propellants with Cantera, booster return template, columns and units of an own trajectory. Errors (✗) block the start.
+- **Run time and cancel**: the tab *Run* estimates the run time from earlier GUI runs with the same methods (median, times the number of runs). A running calculation can be cancelled; this stops LEAT and its NASA CEA calls within about a second (also when an input is changed during the run; closing the browser tab does not stop it).
 - **Booster return templates**: the tab *Booster return* shows which template of `input_data/recovery/` is used for the chosen launch vehicle and launch site (or warns if none fits), with a preview of altitude over time and downrange; the template can be downloaded as a starting point. An own template can be uploaded for a single run (columns `t` [s], `h` [km], `v` [m/s], `downrange_km` [km along the launch azimuth], `d_m` [kg propellant since the previous row]; `active_phases` and `time_interval` are added if missing, `lon`, `lat` and `date` are calculated from launch site, azimuth and launch date). It is stored in the run folder; `input_data/recovery/` is not changed. The recovery mode still comes from the vehicle name (RTLS, ADSL, SEA).
-- **Result window**: trajectory on a 3D Earth (altitude exaggerated, coloured by altitude, velocity or time), emissions per km of flight path along the trajectory, altitude profiles and longitude and latitude distributions of the chosen species (each row's emission is spread evenly over the altitude or coordinate interval it covers), ground track map and the totals as table and CSV. The booster return is shown with the ascent if it was calculated. Other LEAT output folders can be opened as well.
-- **Several x_ab values**: enter e.g. `1, 2, 4, 8` as afterburning factor; LEAT runs once per value (subfolders `x_ab_<value>` of the run folder). In the result window several x_ab runs can be chosen at once: the altitude profile and the longitude and latitude distributions draw them together (colour = species, line style = x_ab run) and the totals are listed side by side. x_ab only changes NASA CEA and Cantera with afterburning.
-- **Excel export**: the tab *Totals and data* writes the shown results into one Excel workbook (sheets Info, Totals, Altitude profile, Longitude and Latitude distribution with all species and the bins of the distribution tab, and the data per row of ascent and booster return of each shown x_ab run).
+- **Result window**: trajectory on a 3D Earth (altitude exaggerated, coloured by altitude, velocity or time), emissions per km of flight path along the trajectory, altitude profiles and longitude and latitude distributions of the chosen species (each row's emission is spread evenly over the altitude or coordinate interval it covers), the cumulative emission below each altitude with the share per approximate atmospheric layer (0–12, 12–50, 50–85, > 85 km; fixed limits, the real tropopause height varies with latitude and season), ground track map and the totals as table and CSV. The booster return is shown with the ascent if it was calculated. Other LEAT output folders can be opened as well.
+- **Several x_ab values and parameter studies**: enter e.g. `1, 2, 4, 8` as afterburning factor; LEAT runs once per value. x_ab only changes NASA CEA and Cantera with afterburning. In *Parameter study* of the tab *Run* one further parameter can be varied (payload mass, azimuth, gravity turn angle, start and end altitude, throttling start, end and thrust, CEA freezing point, minimum post-shock temperature for air NOx), combined with all x_ab values. The runs are stored in subfolders of the run folder (`<parameter>_<value>`, `x_ab_<value>`, listed in `study.json`).
+- **Comparisons**: in the result window several runs of a study, several emission methods of a run (emission indices, NASA CEA equilibrium and frozen, Cantera) and the results of other GUI runs (their first run and main scenario with the same methods) can be shown together. The altitude profile, the cumulative profile and the longitude and latitude distributions draw them together (colour = species, line style = result), and the totals are listed side by side with the change against the first result in %.
+- **Excel export**: the tab *Totals and data* writes the shown results into one Excel workbook (sheets Info, Totals, Layers, Altitude profile, Longitude and Latitude distribution with all species and the bins of the distribution tab, and the data per row of ascent and booster return of each shown result). The whole run folder can be downloaded as ZIP.
 - **PDF export**: below each 2D plot a button writes the plot as PDF with matplotlib in the format of the LEAT figures of the dissertation (160 mm wide, 16:9, 10 pt sans-serif, open axes, fixed colour per species).
-- Each run is written to `output_data/gui/<date>_<time>_<scenario>/` (scenario file, settings, log and the usual LEAT output); `config.py` and the input files are not changed. Coastlines: Natural Earth 1:110m (public domain).
+- **Language and theme**: the sidebar switches between English and German (`?lang=de` in the address opens the German version). Dark mode via the menu ⋮ → Settings or `streamlit run gui.py --theme.base dark`; the plots follow the theme (after a change in the menu from the next input on), the PDF export always uses the print style.
+- Each run is written to `output_data/gui/<date>_<time>_<scenario>/` (scenario file, settings, log, run time in `run_info.json` and the usual LEAT output); `config.py` and the input files are not changed. Coastlines: Natural Earth 1:110m (public domain).
 
 **Input window** (scenario tab):
 
 <img src="docs/images/gui_input.png" alt="LEAT GUI input window" width="750">
+
+**Run tab** with the check of the inputs and the run time estimate:
+
+<img src="docs/images/gui_run.png" alt="LEAT GUI run tab with the check of the inputs" width="750">
 
 **Result window**: trajectory with booster return on the 3D Earth (Starlink 5492 with ADSL recovery, altitude 10x exaggerated) and CO2 emitted per km of flight path:
 
@@ -129,7 +138,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 
 <img src="docs/images/gui_emissions.png" alt="LEAT GUI emissions along the trajectory" width="750">
 
-Altitude profile and longitude and latitude distribution of the chosen species (ascent and booster return):
+Altitude profile, cumulative profile with the share per layer, longitude and latitude distribution and ground track of the chosen species (ascent and booster return), here for a parameter study with two payload masses:
 
 <img src="docs/images/gui_profiles.png" alt="LEAT GUI altitude, longitude and latitude distribution" width="750">
 
@@ -171,6 +180,8 @@ Altitude profile and longitude and latitude distribution of the chosen species (
 │   ├── emissions_recovery.py   # Recovery emissions incl. bow shock
 │   ├── get_cea.py              # Downloads the open-source NASA CEA v3.3.4
 │   ├── gui_runner.py           # Runs LEAT for the GUI with the GUI settings
+│   ├── gui_pdf.py              # PDF export of the GUI plots (matplotlib)
+│   ├── gui_i18n.py             # German texts of the GUI
 │   ├── gui_data/               # Coastlines for the GUI (Natural Earth 1:110m)
 │   ├── trajectory.py
 │   └── trajectory_recovery.py  # Recovery trajectory from templates

@@ -41,6 +41,11 @@ def _axes(ax):
         ax.spines[side].set_visible(False)
 
 
+def _c(color):
+    """Light line colour of the dark GUI theme back to black for print."""
+    return "black" if str(color).upper() == "#FAFAFA" else color
+
+
 def _pdf(fig):
     buf = io.BytesIO()
     fig.savefig(buf, format="pdf")
@@ -48,12 +53,16 @@ def _pdf(fig):
     return buf.getvalue()
 
 
+LINE_STYLES = ["-", "--", ":", "-.", (0, (5, 1, 1, 1, 1, 1)), (0, (8, 2))]
+
+
 def lines_pdf(series, xlabel, ylabel, xlog=False, ylog=False):
-    """series: list of dict(x, y, label, color)."""
+    """series: list of dict(x, y, label, color, optional linestyle_index)."""
     with plt.rc_context(STYLE):
         fig, ax = plt.subplots()
         for s in series:
-            ax.plot(s["x"], s["y"], color=s["color"], label=s["label"])
+            ax.plot(s["x"], s["y"], color=_c(s["color"]), label=s["label"],
+                    linestyle=LINE_STYLES[s.get("linestyle_index", 0) % len(LINE_STYLES)])
         if xlog:
             ax.set_xscale("log")
         if ylog:
@@ -62,11 +71,8 @@ def lines_pdf(series, xlabel, ylabel, xlog=False, ylog=False):
         ax.set_ylabel(ylabel)
         _axes(ax)
         if len(series) > 1:
-            ax.legend(frameon=False)
+            ax.legend(frameon=False, ncol=2 if len(series) > 6 else 1)
         return _pdf(fig)
-
-
-LINE_STYLES = ["-", "--", ":", "-.", (0, (5, 1, 1, 1, 1, 1)), (0, (8, 2))]
 
 
 def stairs_pdf(edges, series, xlabel, ylabel, log=False, horizontal=False, legend_outside=False):
@@ -79,7 +85,7 @@ def stairs_pdf(edges, series, xlabel, ylabel, log=False, horizontal=False, legen
             if log:
                 v = np.where(v > 1e-6 * np.nanmax(v), v, np.nan)
             ax.stairs(v, edges, orientation="horizontal" if horizontal else "vertical", baseline=None, linewidth=1.2,
-                      color=s["color"], linestyle=LINE_STYLES[s.get("linestyle_index", 0) % len(LINE_STYLES)],
+                      color=_c(s["color"]), linestyle=LINE_STYLES[s.get("linestyle_index", 0) % len(LINE_STYLES)],
                       label=s["label"])
         if log:
             (ax.set_xscale if horizontal else ax.set_yscale)("log")
@@ -93,7 +99,7 @@ def stairs_pdf(edges, series, xlabel, ylabel, log=False, horizontal=False, legen
         return _pdf(fig)
 
 
-def ground_track_pdf(coastlines, lon, lat, values, label, pad):
+def ground_track_pdf(coastlines, lon, lat, values, label, pad, xlabel="Longitude / °", ylabel="Latitude / °"):
     """Ground track with the emission per row (log10) and coastlines."""
     with plt.rc_context(STYLE):
         fig, ax = plt.subplots()
@@ -107,7 +113,7 @@ def ground_track_pdf(coastlines, lon, lat, values, label, pad):
         ax.set_xlim(np.min(lon) - pad, np.max(lon) + pad)
         ax.set_ylim(np.min(lat) - pad, np.max(lat) + pad)
         ax.set_aspect("equal", adjustable="box")
-        ax.set_xlabel("Longitude / °")
-        ax.set_ylabel("Latitude / °")
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel(ylabel)
         _axes(ax)
         return _pdf(fig)
