@@ -95,9 +95,11 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 
 4. **View the Results**
    - Results will be saved in the `output_data` folder:
-     - **`data_raw/`**: Contains the raw data files.
-     - **`emissions/`**: Contains emissions data for all timesteps in Excel format.
-     - **`trajectory/`**: Contains the trajectory data for all timesteps in Excel format.
+     - **`emissions/`**: emissions per time step and calculation method as CSV (`EMIS_<scenario>_<method>.csv`; booster return as `EMIS_<scenario>_<mode>_recovery_<method>.csv`).
+     - **`trajectory/`**: trajectory per time step as CSV (`TRAJ_RAW_*`: solver output, `TRAJ_COMP_*`: compressed, `trajectory_*_input.csv`: input of the emission calculation).
+     - **`data_raw/excel/`**: raw results of NASA CEA and Cantera as Excel files (per engine and phase, and per row of the afterburning).
+     - **`data_raw/txt/`**: NASA CEA input and output files (`.inp`, `.out`).
+   - The GUI writes the same files into its run folder and can additionally export the shown results as one Excel workbook (see section 4).
 
 ### 4. **Graphical User Interface (optional, beta)**
 
@@ -113,6 +115,7 @@ Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emiss
 - **Booster return templates**: the tab *Booster return* shows which template of `input_data/recovery/` is used for the chosen launch vehicle and launch site (or warns if none fits), with a preview of altitude over time and downrange; the template can be downloaded as a starting point. An own template can be uploaded for a single run (columns `t` [s], `h` [km], `v` [m/s], `downrange_km` [km along the launch azimuth], `d_m` [kg propellant since the previous row]; `active_phases` and `time_interval` are added if missing, `lon`, `lat` and `date` are calculated from launch site, azimuth and launch date). It is stored in the run folder; `input_data/recovery/` is not changed. The recovery mode still comes from the vehicle name (RTLS, ADSL, SEA).
 - **Result window**: trajectory on a 3D Earth (altitude exaggerated, coloured by altitude, velocity or time), emissions per km of flight path along the trajectory, altitude profiles and longitude and latitude distributions of the chosen species (each row's emission is spread evenly over the altitude or coordinate interval it covers), ground track map and the totals as table and CSV. The booster return is shown with the ascent if it was calculated. Other LEAT output folders can be opened as well.
 - **Several x_ab values**: enter e.g. `1, 2, 4, 8` as afterburning factor; LEAT runs once per value (subfolders `x_ab_<value>` of the run folder). In the result window several x_ab runs can be chosen at once: the altitude profile and the longitude and latitude distributions draw them together (colour = species, line style = x_ab run) and the totals are listed side by side. x_ab only changes NASA CEA and Cantera with afterburning.
+- **Excel export**: the tab *Totals and data* writes the shown results into one Excel workbook (sheets Info, Totals, Altitude profile, Longitude and Latitude distribution with all species and the bins of the distribution tab, and the data per row of ascent and booster return of each shown x_ab run).
 - **PDF export**: below each 2D plot a button writes the plot as PDF with matplotlib in the format of the LEAT figures of the dissertation (160 mm wide, 16:9, 10 pt sans-serif, open axes, fixed colour per species).
 - Each run is written to `output_data/gui/<date>_<time>_<scenario>/` (scenario file, settings, log and the usual LEAT output); `config.py` and the input files are not changed. Coastlines: Natural Earth 1:110m (public domain).
 

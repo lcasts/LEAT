@@ -591,6 +591,53 @@ def load_result(path):
 DASHES = ["solid", "dash", "dot", "dashdot", "longdash", "longdashdot"]
 
 
+def species_of(frame):
+    return [c for c in frame.columns if c not in NON_SPECIES and not c.startswith("T_ab")
+            and pd.api.types.is_numeric_dtype(frame[c])]
+
+
+def results_excel(runs, dh, dl, info):
+    """Excel workbook of the shown results: totals, data per row, binned altitude/longitude/latitude distributions."""
+    import io
+    sp_all = []
+    for a, r in runs.values():
+        for f in [a] + ([r] if r is not None else []):
+            sp_all += [s for s in species_of(f) if s not in sp_all and f[s].abs().sum() > 0]
+    combined = {}
+    for lab, (a, r) in runs.items():
+        fr = [a] + ([r] if r is not None else [])
+        combined[lab or "run"] = pd.concat([with_previous(f.reindex(columns=["h", "lon", "lat"] + sp_all), ["h", "lon", "lat"])
+                                            for f in fr], ignore_index=True).fillna(0)
+    allc = pd.concat([d[["h", "lon", "lat"]] for d in combined.values()])
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+        pd.DataFrame(list(info.items()), columns=["Item", "Value"]).to_excel(xw, sheet_name="Info", index=False)
+        totals = pd.DataFrame({f"{lab} / t": d[sp_all].sum() / 1e3 for lab, d in combined.items()})
+        totals.rename_axis("Species").sort_values(totals.columns[0], ascending=False).to_excel(xw, sheet_name="Totals")
+        for coord, width, unit, sheet in (("h", dh, "kg/km", "Altitude profile"), ("lon", dl, "kg/deg", "Longitude distribution"),
+                                          ("lat", dl, "kg/deg", "Latitude distribution")):
+            lo, hi = allc[coord].min(), allc[coord].max()
+            edges = np.arange(np.floor(lo / width) * width, hi + width, width)
+            if len(edges) < 2:
+                edges = np.array([lo - width / 2, lo + width / 2])
+            parts = []
+            for lab, d in combined.items():
+                b = binned(d, coord, edges, sp_all)
+                b.columns = [f"{s} / {unit}" + (f" ({lab})" if len(combined) > 1 else "") for s in sp_all]
+                parts.append(b)
+            out = pd.concat(parts, axis=1)
+            out.insert(0, "bin start", edges[:-1])
+            out.insert(1, "bin end", edges[1:])
+            out.index.name = {"h": "altitude bin centre / km", "lon": "longitude bin centre / deg", "lat": "latitude bin centre / deg"}[coord]
+            out.to_excel(xw, sheet_name=sheet)
+        for lab, (a, r) in runs.items():
+            suffix = f" {lab.replace('x_ab = ', 'xab')}" if lab else ""
+            a.to_excel(xw, sheet_name=f"Ascent rows{suffix}"[:31], index=False)
+            if r is not None:
+                r.to_excel(xw, sheet_name=f"Return rows{suffix}"[:31], index=False)
+    return buf.getvalue()
+
+
 def variants(folder):
     """x_ab runs of a folder: {label: subfolder}; a single run gives {"": folder}."""
     subs = [p for p in glob.glob(os.path.join(folder, "x_ab_*")) if os.path.isdir(p)]
@@ -864,7 +911,19 @@ def results_page():
             st.markdown("**Totals of the chosen x_ab runs**")
             st.dataframe(tab, width="stretch", hide_index=True,
                          column_config={c: st.column_config.NumberColumn(format="%.4g") for c in comp})
-        st.download_button("Download totals (CSV)", tab.to_csv(index=False).encode("utf-8"), "totals.csv", "text/csv")
+        b1, b2 = st.columns(2)
+        b1.download_button("Download totals (CSV)", tab.to_csv(index=False).encode("utf-8"), "totals.csv", "text/csv")
+        info = {"Scenario | method": key, "Run folder": os.path.relpath(folder, ROOT) if os.path.isabs(folder) else folder,
+                "Runs": ", ".join(lab or "single run" for lab in runs), "Booster return included": "yes" if show_rec else "no",
+                "Altitude bin / km": dh, "Longitude/latitude bin / deg": dl,
+                "Binning": "each row's emission is spread evenly over the altitude or coordinate interval it covers",
+                "Units": "masses in kg per row; totals in t; distributions in kg per km altitude or kg per degree",
+                "Created with": "LEAT V1.2.0 GUI (beta)"}
+        b2.download_button("Download results (Excel)", data=lambda r=runs, a=dh, b=dl, i=info: results_excel(r, a, b, i),
+                           file_name=f"{stem}_results.xlsx", key="xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        st.caption("Excel: sheets Info, Totals, Altitude profile, Longitude distribution, Latitude distribution (all species, "
+                   "bins as in the distribution tab) and the data per row of the ascent and the booster return of each shown run.")
         with st.expander("Emission data per row"):
             st.dataframe(df, width="stretch")
         st.caption(f"File: {os.path.relpath(files[key], ROOT)}" + (f"; booster return: {os.path.relpath(rec_path, ROOT)}" if show_rec else ""))
