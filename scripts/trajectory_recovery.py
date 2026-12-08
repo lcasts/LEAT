@@ -43,10 +43,16 @@ def recovery_vehicle(launch_vehicle: str) -> str:
     return launch_vehicle
 
 
-def _find_template_path(launch_vehicle: str, launch_site: str, recovery_type: str) -> str:
+# Optional template file used instead of input_data/recovery/ (set by the GUI for a single run)
+recovery_template_file = None
+
+
+def _find_template_path(launch_vehicle: str, launch_site: str, recovery_type: str, folder: str | None = None) -> str:
     """Find input_data/recovery/{family}_{launch_site}_{recovery_type}_telemetry.csv, family being a prefix of the vehicle name."""
+    if recovery_template_file:
+        return recovery_template_file
     launch_site = recovery_site_aliases.get(launch_site, launch_site)
-    folder = os.path.join("input_data", "recovery")
+    folder = folder or os.path.join("input_data", "recovery")
     for prefix, (family, _n, _proxy) in TEMPLATE_FAMILY_OVERRIDE.items():
         if str(launch_vehicle).startswith(prefix):
             launch_vehicle = family

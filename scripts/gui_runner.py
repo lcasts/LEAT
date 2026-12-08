@@ -56,7 +56,14 @@ def main(run_folder):
     else:
         config.use_external_trajectory_data = False
 
-    # 3) Run main.py with this config
+    # 3) Own booster return template for this run
+    template = os.path.join(run_folder, "recovery_template.csv")
+    if settings.get("use_recovery_template") and os.path.exists(template):
+        from scripts import trajectory_recovery
+        trajectory_recovery.recovery_template_file = template
+        print(f"Own booster return template: {template}")
+
+    # 4) Run main.py with this config
     runpy.run_path(os.path.join(ROOT, "main.py"), run_name="__main__")
     print("LEAT GUI run finished.")
 

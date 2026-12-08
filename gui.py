@@ -201,7 +201,7 @@ def strip_ansi(text):
     return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
 
-def start_run(scenario_row, settings, user_trajectory):
+def start_run(scenario_row, settings, user_trajectory, recovery_template=None):
     name = re.sub(r"[^A-Za-z0-9_.-]+", "_", scenario_row["scenario"])
     folder = os.path.join(GUI_RUNS, dt.datetime.now().strftime("%Y-%m-%d_%H%M%S") + "_" + name)
     os.makedirs(folder, exist_ok=True)
@@ -210,6 +210,8 @@ def start_run(scenario_row, settings, user_trajectory):
     df.to_excel(os.path.join(folder, "scenarios.xlsx"), sheet_name="scenarios")
     if user_trajectory is not None:
         user_trajectory.to_csv(os.path.join(folder, "user_trajectory.csv"), index=False)
+    if recovery_template is not None:
+        recovery_template.to_csv(os.path.join(folder, "recovery_template.csv"), index=False)
     with open(os.path.join(folder, "run_settings.json"), "w", encoding="utf-8") as f:
         json.dump(settings, f, indent=2)
     return folder
@@ -373,15 +375,101 @@ def emission_tab(cfg):
     return settings
 
 
-def recovery_tab(cfg):
-    st.markdown("Booster return of RTLS, ADSL and SEA scenarios from the telemetry templates in `input_data/recovery/`.")
+TEMPLATE_REQUIRED = ["t", "h", "v", "downrange_km", "d_m"]
+
+
+@st.cache_resource
+def recovery_module():
+    load_config()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        from scripts import trajectory_recovery
+    return trajectory_recovery
+
+
+def complete_template(df):
+    """Checks an own booster return template and adds active_phases/time_interval if missing."""
+    missing = [c for c in TEMPLATE_REQUIRED if c not in df.columns]
+    if missing:
+        raise ValueError(f"missing columns {missing} (required: {TEMPLATE_REQUIRED})")
+    df = df.sort_values("t").reset_index(drop=True)
+    if "active_phases" not in df.columns or "time_interval" not in df.columns:
+        t_prev = df["t"].shift(1).fillna(df["t"].iloc[0])
+        burning = df["d_m"] > 0
+        df["active_phases"] = np.where(burning, "['Phase_1']", "[]")
+        df["time_interval"] = [f"[[{a}, {b}]]" if on else "[]" for a, b, on in zip(t_prev, df["t"], burning)]
+    for col in ("lon", "lat", "date"):      # recalculated from the launch site, azimuth and launch date
+        if col not in df.columns:
+            df[col] = 0.0 if col != "date" else ""
+    return df
+
+
+def template_preview(df, title):
+    burn = df[df["d_m"] > 0]
+    c1, c2 = st.columns(2)
+    for box, x, xlabel in ((c1, "t", "Time [s]"), (c2, "downrange_km", "Downrange [km]")):
+        fig = go.Figure(go.Scatter(x=df[x], y=df["h"], mode="lines", name="Booster", line=dict(color=RECOVERY_COLOR, width=2)))
+        fig.add_trace(go.Scatter(x=burn[x], y=burn["h"], mode="markers", name="Burning (d_m > 0)",
+                                 marker=dict(color=SERIES[1], size=6)))
+        box.plotly_chart(base_layout(fig, xlabel, "Altitude [km]", 300), width="stretch")
+    st.caption(f"{title}: {len(df)} rows, t = {df['t'].min():.0f} to {df['t'].max():.0f} s, "
+               f"max. altitude {df['h'].max():.0f} km, downrange {df['downrange_km'].max():.0f} km, "
+               f"propellant {df['d_m'].sum() / 1e3:,.1f} t (one booster).")
+
+
+def recovery_tab(cfg, scenario):
+    st.markdown("Booster return of RTLS, ADSL and SEA scenarios. The return leg is taken from a telemetry template "
+                "(`input_data/recovery/`), turned onto the launch azimuth and moved onto the launch date.")
     settings = {"calculate_recovery": st.checkbox("Calculate booster return", bool(cfg.calculate_recovery))}
     c1, c2, c3 = st.columns(3)
     settings["recovery_shock"] = c1.checkbox("Afterburning behind the bow shock", bool(cfg.recovery_shock))
     settings["recovery_nox_t_min"] = c2.number_input("Min. post-shock temperature for air NOx [K]", 0.0, None, float(cfg.recovery_nox_t_min))
     states = ["static", "total"]
     settings["afterburning_state"] = c3.selectbox("Shock state for afterburning", states, index=states.index(cfg.afterburning_state))
-    return settings
+
+    st.markdown("**Template**")
+    rec = recovery_module()
+    vehicle, site = scenario["launch_vehicle"], scenario["launch_site"]
+    rtype = rec.get_recovery_type(vehicle)
+    template_df = None
+    if rtype is None:
+        st.info(f"'{vehicle}' has no RTLS, ADSL or SEA in its name: no booster return is calculated for this launch vehicle.")
+        return settings, None
+    default_path = None
+    try:
+        default_path = rec._find_template_path(vehicle, site, rtype, folder=os.path.join(INPUT, "recovery"))
+    except FileNotFoundError:
+        pass
+    own = st.radio("Template", ["Default template", "Own template (CSV)"], horizontal=True, key="rec_template_source")
+    if own == "Default template":
+        if default_path is None:
+            st.warning(f"No template for {vehicle} / {site} / {rtype} in input_data/recovery/. "
+                       f"Expected a file '<family>_{rec.recovery_site_aliases.get(site, site)}_{rtype}_telemetry.csv' "
+                       "whose family is the start of the vehicle name, or upload an own template.")
+            return settings, None
+        st.markdown(f"{rtype} return of **{vehicle}** from **{site}**: `input_data/recovery/{os.path.basename(default_path)}`")
+        df_default = pd.read_csv(default_path)
+        template_preview(df_default, "Default template")
+        st.download_button("Download this template as a starting point for an own one", df_default.to_csv(index=False).encode("utf-8"),
+                           os.path.basename(default_path), "text/csv")
+    else:
+        st.markdown(
+            "CSV with one row per time step of the booster: `t` [s], `h` [km], `v` [m/s], `downrange_km` [km from the "
+            "launch site along the launch azimuth] and `d_m` [kg propellant since the previous row]. Rows with `d_m` > 0 "
+            "burn with the booster engine; `active_phases` and `time_interval` are added if missing. `lon`, `lat` and "
+            "`date` are calculated from the launch site, the azimuth and the launch date. The template is used for this "
+            f"run only ({rtype} return); input_data/recovery/ is not changed.")
+        up = st.file_uploader("Booster return template", type=["csv"], key="rec_template_upload")
+        if up is not None:
+            try:
+                template_df = complete_template(pd.read_csv(up))
+                template_preview(template_df, "Own template")
+            except Exception as e:
+                st.error(f"Template not usable: {e}")
+                template_df = None
+        elif default_path is None:
+            st.warning("No default template either: upload a template or switch the booster return off.")
+    return settings, template_df
 
 
 def input_page():
@@ -398,7 +486,7 @@ def input_page():
     with t3:
         em_settings = emission_tab(cfg)
     with t4:
-        rec_settings = recovery_tab(cfg)
+        rec_settings, rec_template = recovery_tab(cfg, scenario)
     with t5:
         own = user_df is not None
         st.markdown(f"**Scenario:** {scenario['scenario']} ({scenario['launch_vehicle']}, {scenario['launch_site']}, {scenario['date']})")
@@ -406,13 +494,18 @@ def input_page():
         methods = [k for k, on in [("emission indices", em_settings["use_emission_indices"]),
                                    ("NASA CEA", em_settings["use_nasa_cea"]), ("Cantera", em_settings["use_cantera"])] if on]
         st.markdown(f"**Emissions:** {', '.join(methods) if em_settings['calculate_emissions'] and methods else 'none'}"
-                    f"{'; booster return' if rec_settings['calculate_recovery'] else ''}")
+                    f"{'; booster return' if rec_settings['calculate_recovery'] else ''}"
+                    f"{' with own template' if rec_settings['calculate_recovery'] and rec_template is not None else ''}")
+        if (rec_settings["calculate_recovery"] and rec_template is None
+                and st.session_state.get("rec_template_source") == "Own template (CSV)"):
+            st.warning("Own booster return template chosen but not uploaded: the default template is used.")
         if st.button("Run LEAT", type="primary", disabled=st.session_state.get("running", False)):
             config_values = {**traj_settings, **em_settings, **rec_settings,
                              "file_name_launch_vehicle": lv_file}
             settings = {"config": config_values, "use_user_trajectory": own,
-                        "fill_d_m": bool(own and user_df.attrs.get("fill_d_m")), "template_file": scen_file}
-            folder = start_run(scenario, settings, user_df)
+                        "fill_d_m": bool(own and user_df.attrs.get("fill_d_m")), "template_file": scen_file,
+                        "use_recovery_template": rec_template is not None}
+            folder = start_run(scenario, settings, user_df, rec_template)
             st.info(f"Run folder: {os.path.relpath(folder, ROOT)}")
             st.session_state["running"] = True
             with st.status("LEAT is running ...", expanded=True) as status:
@@ -470,6 +563,12 @@ def results_page():
     rec_path = companion_recovery(files, key)
     df_rec, rec_species = load_result(rec_path) if rec_path else (None, [])
     show_rec = df_rec is not None and st.checkbox("Include booster return", value=True)
+    if df_rec is not None:
+        log = os.path.join(folder, "run.log")
+        used = re.findall(r"\[Recovery\] Loaded template: (.+)", open(log, encoding="utf-8").read()) if os.path.exists(log) else []
+        if used:
+            path = used[-1].strip()
+            st.caption("Booster return template: " + (os.path.relpath(path, ROOT) if os.path.isabs(path) else path))
 
     # Totals
     totals = df[species].sum()
