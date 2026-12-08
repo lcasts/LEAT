@@ -4,7 +4,7 @@
 
 LEAT is a Python-based tool licensed under the GNU Affero General Public License v3.0. The licence can be found in LICENSE.txt. For licensing outside the AGPL v3.0 (e.g. use in closed-source or commercial software), please contact jan-steffen.fischer[at]ecodeltav.com. It is designed to calculate the global emissions of specified launch vehicles. By combining trajectory simulation, atmospheric modeling, emission inventories, and optional integrating NASA's Chemical Equilibrium Analysis (CEA), it provides detailed insights into launch vehicle emissions. The program is highly customizable and supports both simplified and advanced emission calculations. 
 LEAT is a scientific project and if you use it for publications or presentations in science, please support the project by citing the tool as following:
-Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emission Assessment Tool (LEAT), Version 1.1.0. University of Stuttgart. 2026. Available: https://github.com/lcasts/LEAT
+Jan-Steffen Fischer and Sebastian Winterhoff and Stefanos Fasoulas, Launch Emission Assessment Tool (LEAT), Version 1.2.0. University of Stuttgart. 2026. Available: https://github.com/lcasts/LEAT
 
 ---
 
